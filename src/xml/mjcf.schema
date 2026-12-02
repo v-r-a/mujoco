@@ -105,6 +105,11 @@
 
 #---------------------- enums ----------------------------------------------------------------------
 
+enum magneticfieldmodel {
+  dipole = 0
+  dipolearray = 1
+}
+
 enum coordinate {
   local    = 0
   global   = 1
@@ -578,6 +583,7 @@ element mujoco {
   child equality *
   child actuator *
   child sensor *
+  child magnetism ?
   child custom *
   child keyframe *
 }
@@ -2148,6 +2154,19 @@ element sensor_plugin : mjsSensor (xml=plugin, output=opaque) {
 
 
 #---------------------- custom ---------------------------------------------------------------------
+
+element magnetism {
+  child permanent *
+}
+
+element permanent {
+  name               : id<permanent> (required)
+  site               : ref<site> (required)
+  magnetization      : double[3] (required, dim=opaque)
+  fieldmodel         : enum<magneticfieldmodel> = dipole
+  axialpoints         : int (min=2)
+  ringpoints          : int (min=0)
+}
 
 element custom {
   child numeric *
