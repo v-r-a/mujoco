@@ -1941,12 +1941,17 @@ string mjXWriter::Write(char* error, size_t error_sz) {
   XMLElement* magnets = nullptr;
   for (int i = 0; i < model->NumObjects(mjOBJ_SITE); i++) {
     auto* site = static_cast<mjCSite*>(model->GetObject(mjOBJ_SITE, i));
-    if ((*site->spec.magnetname).empty()) continue;
+    if (site->spec.magnetname->empty()) continue;
     if (!magnets) magnets = InsertEnd(root, "magnetism");
     XMLElement* elem = InsertEnd(magnets, "permanent");
-    WriteAttrTxt(elem, "name", (*site->spec.magnetname));
+    WriteAttrTxt(elem, "name", *site->spec.magnetname);
     WriteAttrTxt(elem, "site", site->name);
     WriteAttr(elem, "magnetization", 3, site->spec.magnetization);
+    if (site->spec.axialpoints) {
+      elem->SetAttribute("fieldmodel", "dipolearray");
+      elem->SetAttribute("axialpoints", site->spec.axialpoints);
+      elem->SetAttribute("ringpoints", site->spec.ringpoints);
+    }
   }
   Custom(root);
   Keyframe(root);

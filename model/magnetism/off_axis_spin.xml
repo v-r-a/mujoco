@@ -1,0 +1,24 @@
+<mujoco model="isolated off-axis pair">
+  <!-- Internal magnetic torques can rotate each body. About a common origin
+       their spin and orbital angular momenta should sum to the initial value. -->
+  <option integrator="implicit" timestep="0.0001" gravity="0 0 0">
+    <flag energy="enable"/>
+  </option>
+  <worldbody>
+    <body name="rod" pos="-0.02 0 0">
+      <freejoint/>
+      <geom type="cylinder" size="0.004 0.010" mass="0.010" rgba="0.7 0.2 0.2 1"/>
+      <site name="rod_core" type="cylinder" size="0.0039 0.0099"/>
+    </body>
+    <body name="disc" pos="0.02 0.008 0.01" euler="25 40 0">
+      <freejoint/>
+      <geom type="cylinder" size="0.005 0.0015" mass="0.004" rgba="0.2 0.3 0.7 1"/>
+      <site name="disc_core" type="cylinder" size="0.0049 0.0014"/>
+    </body>
+  </worldbody>
+  <magnetism>
+    <permanent name="rod" site="rod_core" magnetization="0 0 25000"
+               fieldmodel="dipolearray" axialpoints="2" ringpoints="3"/>
+    <permanent name="disc" site="disc_core" magnetization="0 0 25000"/>
+  </magnetism>
+</mujoco>

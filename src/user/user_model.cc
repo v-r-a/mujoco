@@ -2274,7 +2274,17 @@ void mjCModel::SetSizes() {
     for (double component : site->magnetization) {
       if (!std::isfinite(component)) throw mjCError(site, "magnetization must be finite");
     }
-    nmagpoint++;
+    int axial = site->axialpoints, ring = site->ringpoints;
+    if (axial < 0 || axial == 1 || (axial && site->type != mjGEOM_CYLINDER)) {
+      throw mjCError(site, "dipolearray requires a cylinder and at least two axialpoints");
+    }
+    if (ring < 0 || ring == 1 || ring == 2 || (!axial && ring)) {
+      throw mjCError(site, "ringpoints must be zero or at least three in a dipolearray");
+    }
+    nmagpoint += static_cast<mjtSize>(std::max(1, axial)) * std::max(1, ring);
+    if (nmagpoint > std::numeric_limits<int>::max() / 3) {
+      throw mjCError(site, "too many elementary magnetic dipoles");
+    }
   }
   ncam     = (int)cameras_.size();
   nlight   = (int)lights_.size();
@@ -2931,6 +2941,53 @@ void mjCModel::CopyPaths(mjModel* m) {
 }
 
 
+// Gauss-Legendre nodes in [-1, 1] and weights normalised to sum to one.
+// Use symmetry to solve for only half the roots of the Legendre polynomial.
+static void MagneticAxialRule(int count, std::vector<double>& z, std::vector<double>& weight) {
+  for (int i = 0; i < (count+1)/2; i++) {
+    double root = std::cos(mjPI * (i+0.75) / (count+0.5));
+    double derivative;
+    for (;;) {
+      double previous = 1, current = root;
+      for (int k = 2; k <= count; k++) {
+        double next = ((2.0*k-1)*root*current - (k-1)*previous) / k;
+        previous = current;
+        current = next;
+      }
+      derivative = count * (previous-root*current) / (1-root*root);
+      double step = current / derivative;
+      if (std::abs(step) <= 2*std::numeric_limits<double>::epsilon()) break;
+      root -= step;
+    }
+    z[i] = -root;
+    z[count-1-i] = root;
+    weight[i] = weight[count-1-i] = 1 / ((1-root*root)*derivative*derivative);
+  }
+}
+
+// Store local samples so rigid-body motion only requires coordinate transforms.
+static int CompileMagnetPoints(mjModel* m, int adr, int site, const mjsSite& spec,
+                               double radius, double halfheight, double volume) {
+  int slices = std::max(1, spec.axialpoints);
+  int points = std::max(1, spec.ringpoints);
+  std::vector<double> z(slices, 0), weight(slices, 1);
+  if (slices > 1) MagneticAxialRule(slices, z, weight);
+  double rho = spec.ringpoints ? radius / std::sqrt(2.0) : 0;
+  for (int i = 0; i < slices; i++) {
+    for (int j = 0; j < points; j++, adr++) {
+      double phi = 2*mjPI*j / points;
+      m->magpoint_site[adr] = site;
+      m->magpoint_pos[3*adr] = rho * std::cos(phi);
+      m->magpoint_pos[3*adr+1] = rho * std::sin(phi);
+      m->magpoint_pos[3*adr+2] = halfheight * z[i];
+      for (int k = 0; k < 3; k++) {
+        m->magpoint_moment[3*adr+k] = volume * (weight[i]/points) * spec.magnetization[k];
+      }
+    }
+  }
+  return adr;
+}
+
 // copy objects inside kinematic tree
 void mjCModel::CopyTree(mjModel* m) {
   int magadr = 0;
@@ -3155,12 +3212,7 @@ void mjCModel::CopyTree(mjModel* m) {
         double volume = ps->type == mjGEOM_CYLINDER
                             ? 2 * mjPI * radius * radius * ps->size[1]
                             : (4.0 / 3.0) * mjPI * radius * radius * radius;
-        m->magpoint_site[magadr] = sid;
-        for (int k = 0; k < 3; k++) {
-          m->magpoint_pos[3*magadr+k] = 0;
-          m->magpoint_moment[3*magadr+k] = volume * ps->magnetization[k];
-        }
-        magadr++;
+        magadr = CompileMagnetPoints(m, magadr, sid, ps->spec, radius, ps->size[1], volume);
       }
 
       // set site fields
@@ -7614,7 +7666,7 @@ bool mjCModel::CopyBack(const mjModel* m) {
       nbody != m->nbody ||
       njnt != m->njnt ||
       ngeom != m->ngeom ||
-      nsite != m->nsite ||
+      nsite != m->nsite || nmagpoint != m->nmagpoint ||
       ncam != m->ncam ||
       nlight != m->nlight ||
       nmesh != m->nmesh ||

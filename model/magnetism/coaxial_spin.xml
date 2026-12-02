@@ -1,0 +1,24 @@
+<mujoco model="coaxial repulsion">
+  <!-- Both bodies start at rest. Axial repulsion should produce translation only. -->
+  <option gravity="0 0 0" integrator="implicit" timestep="0.0001">
+    <flag energy="enable"/>
+  </option>
+  <default>
+    <geom type="cylinder" size="0.005 0.002" mass="0.003"/>
+    <site type="cylinder" size="0.0049 0.0019"/>
+  </default>
+  <worldbody>
+    <body name="lower" pos="0 0 -0.010">
+      <freejoint/><geom rgba="0.6 0.2 0.2 1"/><site name="a"/>
+    </body>
+    <body name="upper" pos="0 0 0.010">
+      <freejoint/><geom rgba="0.2 0.3 0.7 1"/><site name="b"/>
+    </body>
+  </worldbody>
+  <magnetism>
+    <permanent name="lower" site="a" magnetization="0 0 25000"
+               fieldmodel="dipolearray" axialpoints="2" ringpoints="3"/>
+    <permanent name="upper" site="b" magnetization="0 0 -25000"
+               fieldmodel="dipolearray" axialpoints="2" ringpoints="3"/>
+  </magnetism>
+</mujoco>

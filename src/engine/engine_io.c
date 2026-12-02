@@ -2956,6 +2956,7 @@ const char* mj_validateReferences(const mjModel* m) {
   X(dof_treeid,        nv)
   X(geom_bodyid,       ngeom)
   X(site_bodyid,       nsite)
+  X(magpoint_site,     nmagpoint)
   X(cam_bodyid,        ncam)
   X(light_bodyid,      nlight)
   X(flex_edge,         nflexedge*2)

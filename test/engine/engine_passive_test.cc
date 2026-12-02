@@ -41,6 +41,60 @@ using ::testing::NotNull;
 
 using PassiveTest = MujocoTest;
 
+TEST_F(PassiveTest, MagneticPairEnergyAndReaction) {
+  // Different orientations and a lateral offset exercise the torque transport.
+  const char* xml = R"(
+    <mujoco><option gravity="0 0 0" integrator="implicit"/>
+    <worldbody>
+      <body pos="-.02 0 0"><freejoint/><geom size=".005"/>
+        <site name="a" type="cylinder" size=".004 .010"/></body>
+      <body pos=".02 .008 .01" euler="25 40 0"><freejoint/><geom size=".004"/>
+        <site name="b" type="cylinder" size=".005 .002"/></body>
+    </worldbody><magnetism>
+      <permanent name="a" site="a" magnetization="0 0 100000"
+                 fieldmodel="dipolearray" axialpoints="2" ringpoints="3"/>
+      <permanent name="b" site="b" magnetization="0 0 100000"/>
+    </magnetism></mujoco>)";
+  char error[1024];
+  MjModelPtr m = LoadModelFromString(xml, error, sizeof(error));
+  ASSERT_THAT(m.get(), NotNull()) << error;
+  ASSERT_EQ(m->nmagpoint, 7);
+  MjDataPtr d = MakeData(m);
+  mj_forward(m.get(), d.get());
+  std::vector<mjtNum> force(d->qfrc_passive, d->qfrc_passive + m->nv);
+
+  // Check every generalized force, including the local-axis free-joint torques.
+  const mjtNum h = sizeof(mjtNum) == sizeof(float) ? 1e-4 : 1e-7;
+  const mjtNum tol = sizeof(mjtNum) == sizeof(float) ? 1e-4 : 1e-9;
+  for (int i = 0; i < m->nv; i++) {
+    std::vector<mjtNum> direction(m->nv, 0);
+    direction[i] = 1;
+    mjtNum energy[2];
+    for (int k = 0; k < 2; k++) {
+      mju_copy(d->qpos, m->qpos0, m->nq);
+      mj_integratePos(m.get(), d->qpos, direction.data(), k ? h : -h);
+      mj_forward(m.get(), d.get());
+      mj_energyPos(m.get(), d.get());
+      energy[k] = d->energy[0];
+    }
+    EXPECT_NEAR(force[i], -(energy[1]-energy[0])/(2*h), tol);
+  }
+
+  mj_resetData(m.get(), d.get());
+  mj_forward(m.get(), d.get());
+  mjtNum total_force[3] = {}, total_torque[3] = {};
+  for (int i = 0; i < 2; i++) {
+    mjtNum spin[3], orbital[3];
+    mju_mulMatVec3(spin, d->xmat + 9*(i+1), force.data()+6*i+3);
+    mju_cross(orbital, d->xpos + 3*(i+1), force.data()+6*i);
+    mju_addTo3(total_force, force.data()+6*i);
+    mju_addTo3(total_torque, spin);
+    mju_addTo3(total_torque, orbital);
+  }
+  EXPECT_NEAR(mju_norm3(total_force), 0, tol);
+  EXPECT_NEAR(mju_norm3(total_torque), 0, tol);
+}
+
 TEST_F(PassiveTest, DisableFlags) {
   static constexpr char flex_xml[] = R"(
   <mujoco>
