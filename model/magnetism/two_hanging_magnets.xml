@@ -1,0 +1,48 @@
+<mujoco model="two_hanging_magnets">
+  <option integrator="RK4" timestep="0.002" jacobian="dense" cone="elliptic" solver="Newton" noslip_iterations="0">
+    <flag energy="enable" fwdinv="enable" />
+  </option>
+  <visual>
+    <global offwidth="2560" offheight="1440" />
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072" />
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300" />
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2" />
+  </asset>
+  <worldbody>
+    <geom name="floor" type="plane" size="0 0 0.05" material="groundplane" />
+    <light pos="0 0 1" dir="0 0 -1" type="directional" />
+    <camera pos="0.173 -0.431 0.412" xyaxes="0.922 0.387 -0.000 -0.199 0.475 0.857" />
+    <site name="anchor1" pos="0.0 -0.02 0.3" size="0.005" type="sphere" rgba="1 1 0 0.1" />
+    <site name="anchor2" pos="0.0 0.02 0.3" size="0.005" type="sphere" rgba="1 1 0 0.1" />
+    <body name="mag1" pos="0 -0.02 0.05">
+      <freejoint />
+      <geom name="m11" pos="0.0051 0. 0." euler="0 90 0" size="0.008 0.005" type="cylinder" density="8000" rgba="1 0 0 0.8" />
+      <geom name="m12" pos="-0.0051 0. 0." euler="0 90 0" size="0.008 0.005" type="cylinder" density="8000" rgba="0 0 1 0.8" />
+      <site name="m1_tendon_site" pos="0 0 0.01" size="0.005" type="sphere" rgba="1 1 0 0.1" />
+      <site name="mag1" type="cylinder" size="0.01 0.01" euler="0 90 0" rgba="1 1 1 0.5" />
+    </body>
+    <body name="mag2" pos="0 0.02 0.05">
+      <freejoint />
+      <geom name="m21" pos="0.0051 0. 0." euler="0 90 0" size="0.008 0.005" type="cylinder" density="8000" rgba="1 0 0 0.8" />
+      <geom name="m22" pos="-0.0051 0. 0." euler="0 90 0" size="0.008 0.005" type="cylinder" density="8000" rgba="0 0 1 0.8" />
+      <site name="m2_tendon_site" pos="0 0 0.01" size="0.005" type="sphere" rgba="1 1 0 0.1" />
+      <site name="mag3" type="cylinder" size="0.01 0.01" euler="0 90 0" rgba="1 1 1 0.5" />
+    </body>
+  </worldbody>
+  <tendon>
+    <spatial name="tendon1" limited="true" frictionloss="0" range="0 0.24">
+      <site site="anchor1" />
+      <site site="m1_tendon_site" />
+    </spatial>
+    <spatial name="tendon2" limited="true" frictionloss="0" range="0 0.24">
+      <site site="anchor2" />
+      <site site="m2_tendon_site" />
+    </spatial>
+  </tendon>
+  <magnetism>
+    <permanent name="mag1" site="mag1" magnetization="0 0 15915.4943091895" fieldmodel="dipole" />
+    <permanent name="mag3" site="mag3" magnetization="0 0 15915.4943091895" fieldmodel="dipole" />
+  </magnetism>
+</mujoco>

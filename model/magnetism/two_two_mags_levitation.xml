@@ -1,0 +1,42 @@
+<mujoco model="levitation">
+  <option integrator="RK4" timestep="0.001" jacobian="dense" cone="elliptic" solver="Newton" noslip_iterations="0">
+    <flag energy="enable" fwdinv="enable" />
+  </option>
+  <visual>
+    <global offwidth="2560" offheight="1440" />
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072" />
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300" />
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2" />
+  </asset>
+  <default>
+    <geom friction="1" fluidshape="ellipsoid" />
+  </default>
+  <worldbody>
+    <geom name="floor1" type="plane" size="0 0 0.05" material="groundplane" />
+    <camera pos="-0.004 -0.332 0.115" xyaxes="1.000 -0.009 0.000 -0.000 -0.026 1.000" />
+    <light pos="0 0 1" dir="0 0 -1" type="directional" />
+    <body name="mag1" pos="0. 0. 0.003">
+      <freejoint />
+      <geom name="mN1" pos="0 0 0.0015" size="0.005 0.0015" type="cylinder" density="7700" rgba="1 0 0 0.8" />
+      <geom name="mS1" pos="0 0 -0.0015" size="0.005 0.0015" type="cylinder" density="7700" rgba="0 0 1 0.8" />
+      <site name="mag_dipole1" pos="0 0 0" size="0.005 0.003" type="cylinder" rgba="1 1 1 0.7" />
+    </body>
+    <body name="mag2" pos="0. 0. 0.1" euler="1 0 0">
+      <freejoint />
+      <geom name="mS2" pos="0 0 0.0015" size="0.005 0.0015" type="cylinder" density="7700" rgba="0 0 1 0.8" />
+      <geom name="mN2" pos="0 0 -0.0015" size="0.005 0.0015" type="cylinder" density="7700" rgba="1 0 0 0.8" />
+      <site name="mag_dipole2" pos="0 0 0" size="0.005 0.003" type="cylinder" rgba="1 1 1 0.7" />
+    </body>
+    <body pos="0 0 0.1">
+      <replicate count="10" euler="0 0 36">
+        <geom type="box" pos="0.0055 0 0" size="0.0005 0.002 0.1" rgba="1 1 1 0.1" />
+      </replicate>
+    </body>
+  </worldbody>
+  <magnetism>
+    <permanent name="mag_dipole1" site="mag_dipole1" magnetization="0 0 785164.385920017" fieldmodel="dipole" />
+    <permanent name="mag_dipole2" site="mag_dipole2" magnetization="0 0 -785164.385920017" fieldmodel="dipole" />
+  </magnetism>
+</mujoco>

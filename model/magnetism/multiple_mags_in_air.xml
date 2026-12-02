@@ -1,0 +1,34 @@
+<mujoco model="cyl_mag_colliding">
+  <option integrator="implicit" timestep="0.00001" jacobian="dense" cone="elliptic" solver="Newton" noslip_iterations="0">
+    <flag energy="enable" fwdinv="enable" />
+  </option>
+  <visual>
+    <global offwidth="2560" offheight="1440" />
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072" />
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300" />
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2" />
+  </asset>
+  <default>
+    <geom solref="0.00005 1" solimp="0. 0.95 0.001 0.5 2" condim="3" />
+  </default>
+  <worldbody>
+    <geom name="floor1" type="plane" euler="10 0 0" size="0 0 0.05" material="groundplane" />
+    <geom name="floor2" type="plane" euler="-10 0 0" size="0 0 0.05" material="groundplane" />
+    <camera pos="-0.050 -0.199 0.121" xyaxes="0.962 -0.271 -0.000 0.109 0.388 0.915" />
+    <light pos="0 0 1" dir="0 0 -1" type="directional" />
+    <replicate count="2" offset="0.025 0.0 0.0" euler="0 0 90">
+      <body name="mag" pos="0. 0. 0.05">
+        <freejoint />
+        <geom name="mN" pos="-0.0025 0 0" euler="0 90 0" size="0.005 0.0025" type="cylinder" density="3000" rgba="0 0 1 0.8" />
+        <geom name="mS" pos="0.0025 0 0" euler="0 90 0" size="0.005 0.0025" type="cylinder" density="3000" rgba="1 0 0 0.8" />
+        <site name="d_single_centre" pos="0 0 0" euler="0 90 0" size="0.005 0.005" type="cylinder" rgba="1 1 1 0.7" />
+      </body>
+    </replicate>
+  </worldbody>
+  <magnetism>
+    <permanent name="d_single_centre0" site="d_single_centre0" magnetization="0 0 381971.863420549" fieldmodel="dipole" />
+    <permanent name="d_single_centre1" site="d_single_centre1" magnetization="0 0 381971.863420549" fieldmodel="dipole" />
+  </magnetism>
+</mujoco>
