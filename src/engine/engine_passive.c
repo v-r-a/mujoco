@@ -39,6 +39,73 @@
 //----------------------------- passive forces -----------------------------------------------------
 
 
+// Dipole field and spatial Jacobian. n points from the source to the receiver.
+// G[i,j] = dB_i/dx_j, with B in tesla and distance in metres.
+static void dipoleField(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
+                        mjtNum field[3], mjtNum gradient[9]) {
+  mjtNum scale = 1e-7 / (r*r*r);
+  mjtNum proj = mju_dot3(moment, n);
+  for (int i = 0; i < 3; i++) {
+    field[i] = scale * (3*proj*n[i] - moment[i]);
+    if (gradient) {
+      for (int j = 0; j < 3; j++) {
+        gradient[3*i+j] = 3*scale/r * (moment[i]*n[j] + n[i]*moment[j]
+                           + proj*((i == j) - 5*n[i]*n[j]));
+      }
+    }
+  }
+}
+
+// Evaluate each unordered pair once. Passing NULL requests potential energy only.
+mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
+  if (m->nmagpoint < 2) return 0;
+
+  mj_markStack(d);
+  mjtNum* pos = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
+  mjtNum* moment = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int s = m->magpoint_site[i];
+    mju_mulMatVec3(pos+3*i, d->site_xmat+9*s, m->magpoint_pos+3*i);
+    mju_addTo3(pos+3*i, d->site_xpos+3*s);
+    mju_mulMatVec3(moment+3*i, d->site_xmat+9*s, m->magpoint_moment+3*i);
+  }
+
+  mjtNum energy = 0;
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int a = m->site_bodyid[m->magpoint_site[i]];
+    for (int j = i+1; j < m->nmagpoint; j++) {
+      int b = m->site_bodyid[m->magpoint_site[j]];
+      if (m->body_weldid[a] == m->body_weldid[b]) continue;
+
+      mjtNum n[3], field[3], grad[9];
+      mju_sub3(n, pos+3*j, pos+3*i);
+      mjtNum r = mju_norm3(n);
+      if (r == 0) {
+        mjERROR("coincident permanent dipoles on sites %d and %d",
+                m->magpoint_site[i], m->magpoint_site[j]);
+      }
+      mju_scl3(n, n, 1/r);
+      dipoleField(n, r, moment+3*i, field, qfrc ? grad : NULL);
+      energy -= mju_dot3(moment+3*j, field);
+      if (qfrc) {
+        mjtNum force[3], torque[3], arm[3];
+        mju_mulMatTVec3(force, grad, moment+3*j);
+        mju_cross(torque, moment+3*j, field);
+        mj_applyFT(m, d, force, torque, pos+3*j, b, qfrc);
+
+        // Transport the opposite wrench from point j to point i.
+        mju_cross(arm, n, force);
+        mju_addToScl3(torque, arm, r);
+        mju_scl3(torque, torque, -1);
+        mju_scl3(force, force, -1);
+        mj_applyFT(m, d, force, torque, pos+3*i, a, qfrc);
+      }
+    }
+  }
+  mj_freeStack(d);
+  return energy;
+}
+
 // passive forces for interpolated flex (stretch + bending)
 static void mj_flexPassiveInterp(const mjModel* m, mjData* d, int f,
                                  int enbl_spring, int enbl_damper) {
@@ -1266,6 +1333,8 @@ void mj_passive(const mjModel* m, mjData* d) {
       }
     }
   }
+
+  mj_magneticInteraction(m, d, d->qfrc_passive);
 
   // user callback: add custom passive forces
   if (mjcb_passive) {

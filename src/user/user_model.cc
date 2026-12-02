@@ -1339,6 +1339,7 @@ void mjCModel::Clear() {
   noct        = 0;
   njnt        = 0;
   ngeom       = 0;
+  nmagpoint  = 0;
   nsite       = 0;
   ncam        = 0;
   nlight      = 0;
@@ -2260,6 +2261,21 @@ void mjCModel::SetSizes() {
   njnt     = (int)joints_.size();
   ngeom    = (int)geoms_.size();
   nsite    = (int)sites_.size();
+  nmagpoint = 0;
+  std::set<std::string> magnetnames;
+  for (mjCSite* site : sites_) {
+    if (site->spec_magnetname_.empty()) continue;
+    if (!magnetnames.insert(site->spec_magnetname_).second) {
+      throw mjCError(site, "duplicate permanent magnet name");
+    }
+    if (site->type != mjGEOM_CYLINDER && site->type != mjGEOM_SPHERE) {
+      throw mjCError(site, "permanent magnet requires a sphere or cylinder site");
+    }
+    for (double component : site->magnetization) {
+      if (!std::isfinite(component)) throw mjCError(site, "magnetization must be finite");
+    }
+    nmagpoint++;
+  }
   ncam     = (int)cameras_.size();
   nlight   = (int)lights_.size();
   nflex    = (int)flexes_.size();
@@ -2917,6 +2933,7 @@ void mjCModel::CopyPaths(mjModel* m) {
 
 // copy objects inside kinematic tree
 void mjCModel::CopyTree(mjModel* m) {
+  int magadr = 0;
   int jntadr     = 0;  // addresses in global arrays
   int dofadr     = 0;
   int qposadr    = 0;
@@ -3132,6 +3149,20 @@ void mjCModel::CopyTree(mjModel* m) {
       mjCSite* ps  = pb->sites[j];
       int      sid = ps->id;
 
+      // Convert magnetisation into the dipole moment of the compiled site volume.
+      if (!ps->spec_magnetname_.empty()) {
+        double radius = ps->size[0];
+        double volume = ps->type == mjGEOM_CYLINDER
+                            ? 2 * mjPI * radius * radius * ps->size[1]
+                            : (4.0 / 3.0) * mjPI * radius * radius * radius;
+        m->magpoint_site[magadr] = sid;
+        for (int k = 0; k < 3; k++) {
+          m->magpoint_pos[3*magadr+k] = 0;
+          m->magpoint_moment[3*magadr+k] = volume * ps->magnetization[k];
+        }
+        magadr++;
+      }
+
       // set site fields
       m->site_type[sid]   = ps->type;
       m->site_bodyid[sid] = ps->body->id;
@@ -3242,6 +3273,12 @@ void mjCModel::CopyTree(mjModel* m) {
       }
       m->tree_sleep_policy[treeid] = pb->sleep;
     }
+  }
+
+  // Long-range magnetic loads couple trees independently of their contact islands.
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int tree = m->body_treeid[m->site_bodyid[m->magpoint_site[i]]];
+    if (tree >= 0) m->tree_sleep_policy[tree] = mjSLEEP_NEVER;
   }
 
   // recompute nM and dof_Madr given m.dof_parentid, validate

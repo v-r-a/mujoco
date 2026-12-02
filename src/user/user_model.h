@@ -55,6 +55,7 @@ class mjCModel_ : public mjsElement {
   mjtSize nbody;     // number of bodies
   mjtSize njnt;      // number of joints
   mjtSize ngeom;     // number of geoms
+  mjtSize nmagpoint; // number of elementary permanent dipoles
   mjtSize nsite;     // number of sites
   mjtSize ncam;      // number of cameras
   mjtSize nlight;    // number of lights

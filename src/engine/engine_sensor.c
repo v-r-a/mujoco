@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "engine/engine_passive.h"
 #include "engine/engine_sensor.h"
 
 #include <stddef.h>
@@ -1748,7 +1749,8 @@ void mj_energyPos(const mjModel* m, mjData* d) {
   mjtNum dif[3], quat[4], stiffness, x;
 
   // init potential energy:  -sum_i body(i).mass * mju_dot(body(i).pos, gravity)
-  d->energy[0] = 0;
+  d->energy[0] = mjDISABLED(mjDSBL_SPRING) && mjDISABLED(mjDSBL_DAMPER)
+                     ? 0 : mj_magneticInteraction(m, d, NULL);
   if (!mjDISABLED(mjDSBL_GRAVITY)) {
     for (int i=1; i < m->nbody; i++) {
       d->energy[0] -= m->body_mass[i] * mju_dot3(m->opt.gravity, d->xipos+3*i);

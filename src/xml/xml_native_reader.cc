@@ -318,6 +318,27 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
   // set deepcopy flag to false to disable copying during attach in all future calls
   mjs_setDeepCopy(spec, false);
 
+  // Resolve magnetic sites after body-tree replication and attachment.
+  if (XMLElement* section = FirstChildElement(root, "magnetism")) {
+    for (XMLElement* elem = FirstChildElement(section); elem; elem = NextSiblingElement(elem)) {
+      std::string name, target, text;
+      ReadAttrTxt(elem, "site", target, true);
+      mjsElement* el = mjs_findElement(spec, mjOBJ_SITE, target.c_str());
+      if (!el) throw mjXError(elem, "unknown magnetic site '%s'", target.c_str());
+      mjsSite* site = mjs_asSite(el);
+      if (*mjs_getString(site->magnetname)) throw mjXError(elem, "duplicate magnetic site");
+      ReadAttrTxt(elem, "name", name, true);
+      if (name.empty()) throw mjXError(elem, "empty permanent magnet name");
+      mjs_setString(site->magnetname, name.c_str());
+      ReadAttr(elem, "magnetization", 3, site->magnetization, text, true);
+      int model = 0;
+      MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
+      if (model || elem->Attribute("axialpoints") || elem->Attribute("ringpoints")) {
+        throw mjXError(elem, "only a single point dipole is supported");
+      }
+    }
+  }
+
   // keyframes describe the complete model, so they are parsed after the kinematic tree: the
   // attachments and deletions which expand a replicate would store and copy them as they go
   for (XMLElement* section = FirstChildElement(root, "keyframe"); section;

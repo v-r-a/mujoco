@@ -1938,6 +1938,16 @@ string mjXWriter::Write(char* error, size_t error_sz) {
   Equality(root);
   Actuator(root);
   Sensor(root);
+  XMLElement* magnets = nullptr;
+  for (int i = 0; i < model->NumObjects(mjOBJ_SITE); i++) {
+    auto* site = static_cast<mjCSite*>(model->GetObject(mjOBJ_SITE, i));
+    if ((*site->spec.magnetname).empty()) continue;
+    if (!magnets) magnets = InsertEnd(root, "magnetism");
+    XMLElement* elem = InsertEnd(magnets, "permanent");
+    WriteAttrTxt(elem, "name", (*site->spec.magnetname));
+    WriteAttrTxt(elem, "site", site->name);
+    WriteAttr(elem, "magnetization", 3, site->spec.magnetization);
+  }
   Custom(root);
   Keyframe(root);
 

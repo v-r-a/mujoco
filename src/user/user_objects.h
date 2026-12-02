@@ -1013,6 +1013,7 @@ class mjCGeom : public mjCGeom_, private mjsGeom {
 
 class mjCSite_ : public mjCBase {
  protected:
+  std::string spec_magnetname_;
   // variable-size data
   std::string         material_;
   std::string         meshname_;

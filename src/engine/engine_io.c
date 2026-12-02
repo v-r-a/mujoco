@@ -2830,6 +2830,7 @@ const char* mj_validateReferences(const mjModel* m) {
   X(tree_dofadr,        ntree,          nv            , m->tree_dofnum         ) \
   X(geom_bodyid,        ngeom,          nbody         , 0                      ) \
   X(geom_matid,         ngeom,          nmat          , 0                      ) \
+  X(magpoint_site,      nmagpoint,      nsite         , 0                      ) \
   X(site_bodyid,        nsite,          nbody         , 0                      ) \
   X(site_matid,         nsite,          nmat          , 0                      ) \
   X(cam_bodyid,         ncam,           nbody         , 0                      ) \

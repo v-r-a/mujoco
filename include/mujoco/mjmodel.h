@@ -264,6 +264,7 @@ typedef struct mjModel_ {
   mjtSize nC;                     // number of non-zeros in sparse reduced dof-dof matrix
   mjtSize nD;                     // number of non-zeros in sparse dof-dof matrix
   mjtSize ngeom;                  // number of geoms
+  mjtSize nmagpoint;              // number of elementary permanent dipoles
   mjtSize nsite;                  // number of sites
   mjtSize ncam;                   // number of cameras
   mjtSize nlight;                 // number of lights
@@ -491,6 +492,9 @@ typedef struct mjModel_ {
   float*    geom_rgba;            // rgba when material is omitted            (ngeom x 4)
 
   // sites
+  int*      magpoint_site;        // owning site                             (nmagpoint x 1)
+  mjtNum*   magpoint_pos;         // position in site coordinates, m         (nmagpoint x 3)
+  mjtNum*   magpoint_moment;      // local dipole moment, A m^2              (nmagpoint x 3)
   int*      site_type;            // geom type for rendering (mjtGeom)        (nsite x 1)
   int*      site_bodyid;          // id of site's body                        (nsite x 1)
   int*      site_dataid;          // id of site's mesh; -1: none              (nsite x 1)

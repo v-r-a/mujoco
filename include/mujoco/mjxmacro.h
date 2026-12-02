@@ -181,6 +181,7 @@
     X( nC )                   \
     X( nD )                   \
     X( ngeom )                \
+    X( nmagpoint )            \
     X( nsite )                \
     X( ncam )                 \
     X( nlight )               \
@@ -423,6 +424,9 @@
     X   ( float,   geom_rgba,             ngeom,         4                    )
 
 #define MJMODEL_POINTERS_SITE                                                   \
+    X   ( int,     magpoint_site,         nmagpoint,     1                    ) \
+    X   ( mjtNum,  magpoint_pos,          nmagpoint,     3                    ) \
+    X   ( mjtNum,  magpoint_moment,       nmagpoint,     3                    ) \
     X   ( int,     site_type,             nsite,         1                    ) \
     X   ( int,     site_bodyid,           nsite,         1                    ) \
     X   ( int,     site_dataid,           nsite,         1                    ) \

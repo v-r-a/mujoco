@@ -211,6 +211,10 @@
 
 #define MJSSITE_FIELDS                  \
     X   ( mjsElement*,    element,  1 ) \
+    X   ( mjString*,      magnetname, 1 ) \
+    XVEC( double,         magnetization, 3 ) \
+    X   ( int,            axialpoints, 1 ) \
+    X   ( int,            ringpoints, 1 ) \
     XVEC( double,         pos,      3 ) \
     XVEC( double,         quat,     4 ) \
     X   ( mjsOrientation, alt,      1 ) \

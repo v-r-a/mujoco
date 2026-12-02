@@ -5006,6 +5006,7 @@ mjCSite& mjCSite::operator=(const mjCSite& other) {
 
 
 void mjCSite::PointToLocal() {
+  spec.magnetname = &spec_magnetname_;
   spec.element  = static_cast<mjsElement*>(this);
   spec.info     = &info;
   spec.material = &spec_material_;
@@ -5027,6 +5028,9 @@ void mjCSite::CopyFromSpec() {
 
 
 void mjCSite::NameSpace(const mjCModel* m) {
+  if (!spec_magnetname_.empty() && model != m) {
+    spec_magnetname_ = m->prefix + spec_magnetname_ + m->suffix;
+  }
   mjCBase::NameSpace(m);
   if (!spec_material_.empty() && model != m) {
     spec_material_ = m->prefix + spec_material_ + m->suffix;

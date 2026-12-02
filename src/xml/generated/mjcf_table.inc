@@ -461,6 +461,12 @@ std::vector<const char*> MJCF[] = {
         {">"},
     {">"},
 
+    {"magnetism", "?"},
+    {"<"},
+        {"permanent", "*", "name", "site", "magnetization", "fieldmodel", "axialpoints",
+            "ringpoints"},
+    {">"},
+
     {"custom", "*"},
     {"<"},
         {"numeric", "*", "name", "size", "data"},

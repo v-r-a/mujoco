@@ -35,6 +35,13 @@ inline constexpr mjMap bool_map[] = {
   {"true",    1},
 };
 
+// enum magneticfieldmodel
+inline constexpr mjMap magneticfieldmodel_map[] = {
+  {"dipole",       0},
+  {"dipolearray",  1},
+};
+inline constexpr int magneticfieldmodel_sz = 2;
+
 // enum coordinate
 inline constexpr mjMap coordinate_map[] = {
   {"local",   0},

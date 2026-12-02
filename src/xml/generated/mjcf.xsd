@@ -16,6 +16,13 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <xs:simpleType name="kw_magneticfieldmodel">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="dipole"/>
+      <xs:enumeration value="dipolearray"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="kw_coordinate">
     <xs:restriction base="xs:string">
       <xs:enumeration value="local"/>
@@ -698,7 +705,7 @@
 
   <xs:complexType name="mujoco">
     <xs:annotation>
-      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): compiler (*), option (*), size (*), statistic (*), visual (*), default (R), extension (*), asset (*), body (R), deformable (*), contact (*), tendon (*), equality (*), actuator (*), sensor (*), custom (*), keyframe (*)</xs:documentation>
+      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): compiler (*), option (*), size (*), statistic (*), visual (*), default (R), extension (*), asset (*), body (R), deformable (*), contact (*), tendon (*), equality (*), actuator (*), sensor (*), magnetism (?), custom (*), keyframe (*)</xs:documentation>
     </xs:annotation>
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="compiler" type="compiler"/>
@@ -716,6 +723,7 @@
       <xs:element name="equality" type="equality"/>
       <xs:element name="actuator" type="actuator"/>
       <xs:element name="sensor" type="sensor"/>
+      <xs:element name="magnetism" type="magnetism"/>
       <xs:element name="custom" type="custom"/>
       <xs:element name="keyframe" type="keyframe"/>
       <xs:element name="include" type="include"/>
@@ -1149,6 +1157,16 @@
       <xs:element name="tactile" type="tactile"/>
       <xs:element name="user" type="user"/>
       <xs:element name="plugin" type="sensor_plugin"/>
+      <xs:element name="include" type="include"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="magnetism">
+    <xs:annotation>
+      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): permanent (*)</xs:documentation>
+    </xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="permanent" type="permanent"/>
       <xs:element name="include" type="include"/>
     </xs:choice>
   </xs:complexType>
@@ -3897,6 +3915,27 @@
     <xs:attribute name="reftype" type="xs:string"/>
     <xs:attribute name="refname" type="xs:string"/>
     <xs:attribute name="user" type="doublelist"/>
+  </xs:complexType>
+
+  <xs:complexType name="permanent">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="site" type="xs:string" use="required"/>
+    <xs:attribute name="magnetization" type="double3" use="required"/>
+    <xs:attribute name="fieldmodel" type="kw_magneticfieldmodel" default="dipole"/>
+    <xs:attribute name="axialpoints">
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="2"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="ringpoints">
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
 
   <xs:complexType name="numeric">
