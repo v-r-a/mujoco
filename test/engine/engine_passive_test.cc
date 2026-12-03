@@ -103,7 +103,7 @@ TEST_F(PassiveTest, MagneticPairEnergyAndReaction) {
   check(finite, 12);
 }
 
-TEST_F(PassiveTest, FiniteCylinderAzimuthalDerivative) {
+TEST_F(PassiveTest, FiniteCylinderFieldAndAzimuthalDerivative) {
   // A unit y dipole on the x-z plane measures G_yy = Br/rho through Fy.
   // References from direct quadrature of the bound-current Biot-Savart integral.
   const char* xml = R"(
@@ -117,13 +117,23 @@ TEST_F(PassiveTest, FiniteCylinderAzimuthalDerivative) {
   MjModelPtr m = LoadModelFromString(xml);
   ASSERT_THAT(m.get(), NotNull());
   MjDataPtr d = MakeData(m);
-  const double samples[][3] = {{.008, .004, 6.3081774931}, {0, .004, 25.8342540263},
-                               {.005, .004, 21.7823356497}, {.003, .0015, 36.4661520671}};
+  // rho, z, G_yy, Br, Bz. Field columns use 48-digit Caciagli Eq. (3) references.
+  const double samples[][5] = {
+    {.008, .004, 6.3081774931, .050465419945038, -.004807193597728},
+    {0, .004, 25.8342540263, 0, .183925470493849},
+    {.005, .004, 21.7823356497, .108911678248720, .073754481471930},
+    {.003, .0015, 36.4661520671, .109398456201430, .374309232810366},
+    {.002, .0007, 15.3652367112, .030730473422347, .388490435400532},
+  };
   for (const auto& sample : samples) {
     d->qpos[0] = sample[0];
     d->qpos[2] = sample[1];
     mj_forward(m.get(), d.get());
     EXPECT_NEAR(d->qfrc_passive[1], sample[2], sizeof(mjtNum) == 4 ? 1e-4 : 1e-8);
+    // The unit y-dipole measures Bz and -Br through its x and z torques.
+    double tol = sizeof(mjtNum) == 4 ? 1e-6 : 1e-12;
+    EXPECT_NEAR(d->qfrc_passive[3], sample[4], tol);
+    EXPECT_NEAR(d->qfrc_passive[5], -sample[3], tol);
   }
 }
 
