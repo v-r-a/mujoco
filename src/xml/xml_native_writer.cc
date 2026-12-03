@@ -1948,7 +1948,7 @@ string mjXWriter::Write(char* error, size_t error_sz) {
     WriteAttrTxt(elem, "site", site->name);
     WriteAttr(elem, "magnetization", 3, site->spec.magnetization);
     if (site->spec.axialpoints) {
-      elem->SetAttribute("fieldmodel", "dipolearray");
+      elem->SetAttribute("fieldmodel", site->spec.finitefield ? "finite" : "dipolearray");
       elem->SetAttribute("axialpoints", site->spec.axialpoints);
       elem->SetAttribute("ringpoints", site->spec.ringpoints);
     }

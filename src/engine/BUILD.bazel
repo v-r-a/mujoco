@@ -285,11 +285,13 @@ cc_library(
     srcs = [
         "engine_derivative.c",
         "engine_metric.c",
+        "engine_magnetic.c",
         "engine_passive.c",
     ],
     hdrs = [
         "engine_derivative.h",
         "engine_metric.h",
+        "engine_magnetic.h",
         "engine_passive.h",
     ],
     conlyopts = _C_CONLYOPTS + ["-std=c11"],

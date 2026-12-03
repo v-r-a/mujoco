@@ -424,6 +424,7 @@
     X   ( float,   geom_rgba,             ngeom,         4                    )
 
 #define MJMODEL_POINTERS_SITE                                                   \
+    X   ( mjtNum,  site_finiteM,          nsite,         1                    ) \
     X   ( int,     magpoint_site,         nmagpoint,     1                    ) \
     X   ( mjtNum,  magpoint_pos,          nmagpoint,     3                    ) \
     X   ( mjtNum,  magpoint_moment,       nmagpoint,     3                    ) \

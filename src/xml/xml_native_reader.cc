@@ -333,14 +333,15 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
       ReadAttr(elem, "magnetization", 3, site->magnetization, text, true);
       int model = 0;
       MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
-      if (model == 1) {
+      site->finitefield = model == 2;
+      if (model != 0) {
         site->axialpoints = 2;
         site->ringpoints = 3;
         ReadAttrInt(elem, "axialpoints", &site->axialpoints);
         ReadAttrInt(elem, "ringpoints", &site->ringpoints);
         if (site->axialpoints < 2) throw mjXError(elem, "axialpoints must be at least 2");
       } else if (elem->Attribute("axialpoints") || elem->Attribute("ringpoints")) {
-        throw mjXError(elem, "axialpoints and ringpoints require fieldmodel='dipolearray'");
+        throw mjXError(elem, "axialpoints and ringpoints require an array or a finite cylinder");
       }
     }
   }

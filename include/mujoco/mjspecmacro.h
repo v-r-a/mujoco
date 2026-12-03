@@ -211,6 +211,7 @@
 
 #define MJSSITE_FIELDS                  \
     X   ( mjsElement*,    element,  1 ) \
+    X   ( int,            finitefield, 1 ) \
     X   ( mjString*,      magnetname, 1 ) \
     XVEC( double,         magnetization, 3 ) \
     X   ( int,            axialpoints, 1 ) \

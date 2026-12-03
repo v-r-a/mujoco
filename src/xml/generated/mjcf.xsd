@@ -20,6 +20,7 @@
     <xs:restriction base="xs:string">
       <xs:enumeration value="dipole"/>
       <xs:enumeration value="dipolearray"/>
+      <xs:enumeration value="finite"/>
     </xs:restriction>
   </xs:simpleType>
 

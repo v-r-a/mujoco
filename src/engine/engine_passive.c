@@ -25,6 +25,7 @@
 #include "engine/engine_core_util.h"
 #include "engine/engine_crossplatform.h"
 #include "engine/engine_inline.h"
+#include "engine/engine_magnetic.h"
 #include "engine/engine_memory.h"
 #include "engine/engine_metric.h"
 #include "engine/engine_plugin.h"
@@ -56,6 +57,39 @@ static void dipoleField(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
   }
 }
 
+// Contribution of one finite source to one receiver sample. Torques are taken
+// about the receiver sample and the source centre, respectively.
+static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
+                             const mjtNum pos[3], const mjtNum moment[3],
+                             mjtNum weight, mjtNum* qfrc) {
+  const mjtNum* center = d->site_xpos+3*site;
+  const mjtNum* rot = d->site_xmat+9*site;
+  const mjtNum* size = m->site_size+3*site;
+  mjtNum offset[3], local[3], field[3], grad[9], localMoment[3];
+  mju_sub3(offset, pos, center);
+  mju_mulMatTVec3(local, rot, offset);
+  mju_mulMatTVec3(localMoment, rot, moment);
+  mju_scl3(localMoment, localMoment, weight);
+  if (!mj_fieldCylinder(field, qfrc ? grad : NULL, local, size[0], size[1],
+                        m->site_finiteM[site])) {
+    mjERROR("magnetic receiver lies on the ideal current sheet of site %d", site);
+  }
+  if (qfrc) {
+    mjtNum force[3], torque[3], temp[3];
+    mju_mulMatTVec3(temp, grad, localMoment);
+    mju_mulMatVec3(force, rot, temp);
+    mju_cross(temp, localMoment, field);
+    mju_mulMatVec3(torque, rot, temp);
+    mj_applyFT(m, d, force, torque, pos, body, qfrc);
+    mju_cross(temp, offset, force);
+    mju_addTo3(torque, temp);
+    mju_scl3(torque, torque, -1);
+    mju_scl3(force, force, -1);
+    mj_applyFT(m, d, force, torque, center, m->site_bodyid[site], qfrc);
+  }
+  return -mju_dot3(localMoment, field);
+}
+
 // Evaluate each unordered pair once. Passing NULL requests potential energy only.
 mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
   if (m->nmagpoint < 2) return 0;
@@ -76,6 +110,22 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
     for (int j = i+1; j < m->nmagpoint; j++) {
       int b = m->site_bodyid[m->magpoint_site[j]];
       if (m->body_weldid[a] == m->body_weldid[b]) continue;
+
+      int si = m->magpoint_site[i], sj = m->magpoint_site[j];
+      int fi = m->site_finiteM[si] != 0, fj = m->site_finiteM[sj] != 0;
+      if (fi || fj) {
+        // Each site's compiled samples are contiguous. Its closed-form source
+        // field is evaluated once per target point. Two extended bodies use
+        // the mean of the two quadrature estimates of their mutual energy.
+        mjtNum weight = fi && fj ? 0.5 : 1;
+        if (fi && (i == 0 || m->magpoint_site[i-1] != si)) {
+          energy += cylinderSample(m, d, si, b, pos+3*j, moment+3*j, weight, qfrc);
+        }
+        if (fj && m->magpoint_site[j-1] != sj) {
+          energy += cylinderSample(m, d, sj, a, pos+3*i, moment+3*i, weight, qfrc);
+        }
+        continue;
+      }
 
       mjtNum n[3], field[3], grad[9];
       mju_sub3(n, pos+3*j, pos+3*i);

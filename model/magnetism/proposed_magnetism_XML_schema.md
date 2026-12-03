@@ -4,7 +4,7 @@ This document describes proposed additions to MJCF. The MuJoCo site defines the 
 
 ## XML schema
 
-The first implementation targets MuJoCo 4.1.0, branch `magnetism_trial_1`. The site defines the shape and local frame. A permanent magnet can use one site-centred dipole or a cylindrical array of dipoles.
+This implementation targets MuJoCo 4.1.0, branch `magnetism_trial_1`. The site defines the shape and local frame. A permanent magnet can use one site-centred dipole, a cylindrical array of dipoles, or the elliptic-integral field of a finite cylinder.
 
 - `mujoco/magnetism` (optional)
   - `permanent` (repeatable): `name`, `site`, `magnetization`, `fieldmodel`, `axialpoints`, `ringpoints`
@@ -19,7 +19,7 @@ The material, winding, current-drive and derivative options in the future propos
 
 ### magnetism
 
-This optional group contains permanent magnets. The engine evaluates the analytical spatial gradient of each elementary dipole field.
+This optional group contains permanent magnets. The engine evaluates the analytical spatial gradient of the selected field.
 
 #### magnetism/permanent
 
@@ -37,9 +37,16 @@ Name of the site to which this object is attached. Its parent body receives the 
 
 Uniform magnetisation vector in A/m, expressed in the site frame. Its magnitude sets the magnetic moment per unit volume and its direction sets the polarity. Inferring magnetisation from a measured pole-face field requires the magnet geometry and measurement position.
 
-**fieldmodel**: `dipole` (default) or `dipolearray`
+**fieldmodel**: `dipole` (default), `dipolearray`, or `finite`
 
 A dipole uses one point at the site centre. A cylinder or sphere site supplies its volume. A dipole array requires a cylinder site. Both representations use the same points and moments to produce fields and receive loads. Magnetic point positions are independent of collision geometry.
+
+The `finite` model uses a cylinder site with uniform magnetisation `0 0 Mz` in A/m. Either sign of Mz is supported. The source field follows the complete elliptic integrals of Derby and Olbert (2010), Eqs. 2–4. For a dipole or dipole-array partner, the finite cylinder supplies the field and analytical spatial gradient at each partner point. Its reaction includes the force moment arm. For two finite cylinders, the pair energy is the average of the two directional volume-quadrature estimates. Their fields are analytical; the integrated wrench depends on the receiving quadrature resolution. The ideal sidewall has two one-sided field limits, and its sharp rims are singular. Keep receiver points off these surfaces.
+
+```xml
+<permanent name="rod" site="rod_core" magnetization="0 0 -1.154e6"
+           fieldmodel="finite" axialpoints="2" ringpoints="3"/>
+```
 
 **axialpoints**: integer, at least 2, default 2 for an array
 
@@ -47,7 +54,7 @@ The cylinder half-length is the second site size. Axial slices follow Gauss–Le
 
 **ringpoints**: integer, 0 or at least 3, default 3 for an array
 
-Zero places one dipole on the axis in each slice. A positive count places equally spaced points on one ring of radius R/√2, with the first point along local +x. Each point receives an equal share of its slice moment. The total moment is the magnetic volume times the site-local magnetisation. Increasing the count refines angular sampling on that single radius. Both count attributes apply only to arrays.
+Zero places one dipole on the axis in each slice. A positive count places equally spaced points on one ring of radius R/√2, with the first point along local +x. Each point receives an equal share of its slice moment. The total moment is the magnetic volume times the site-local magnetisation. Increasing the count refines angular sampling on that single radius. Both count attributes apply to dipole arrays and to the receiving quadrature of finite–finite pairs.
 
 | axialpoints | ringpoints | layout | elementary dipoles |
 |---|---|---|---:|
@@ -114,7 +121,7 @@ The XML applies this magnetisation to the inset 9.8 × 2.8 mm disc site, giving 
 
 ## Linux build and spin checks
 
-Extract the source archive and enter its `mujoco` directory. The checkout includes the 4.1.0 release commit and the four trial commits. With a C++ toolchain, CMake, Git, and the GLFW and OpenGL development packages installed, build the viewer from the checkout. CMake fetches additional pinned dependencies at configuration time.
+Extract the source archive and enter its `mujoco` directory. The checkout includes the 4.1.0 release commit and the trial commits. With a C++ toolchain, CMake, Git, and the GLFW and OpenGL development packages installed, build the viewer from the checkout. CMake fetches additional pinned dependencies at configuration time.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMUJOCO_BUILD_TESTS=OFF \

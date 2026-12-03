@@ -55,44 +55,76 @@ TEST_F(PassiveTest, MagneticPairEnergyAndReaction) {
                  fieldmodel="dipolearray" axialpoints="2" ringpoints="3"/>
       <permanent name="b" site="b" magnetization="0 0 100000"/>
     </magnetism></mujoco>)";
-  char error[1024];
-  MjModelPtr m = LoadModelFromString(xml, error, sizeof(error));
-  ASSERT_THAT(m.get(), NotNull()) << error;
-  ASSERT_EQ(m->nmagpoint, 7);
-  MjDataPtr d = MakeData(m);
-  mj_forward(m.get(), d.get());
-  std::vector<mjtNum> force(d->qfrc_passive, d->qfrc_passive + m->nv);
+  auto check = [](const std::string& xml, int expectedPoints) {
+    char error[1024];
+    MjModelPtr m = LoadModelFromString(xml, error, sizeof(error));
+    ASSERT_THAT(m.get(), NotNull()) << error;
+    ASSERT_EQ(m->nmagpoint, expectedPoints);
+    MjDataPtr d = MakeData(m);
+    mj_forward(m.get(), d.get());
+    std::vector<mjtNum> force(d->qfrc_passive, d->qfrc_passive + m->nv);
 
-  // Check every generalized force, including the local-axis free-joint torques.
-  const mjtNum h = sizeof(mjtNum) == sizeof(float) ? 1e-4 : 1e-7;
-  const mjtNum tol = sizeof(mjtNum) == sizeof(float) ? 1e-4 : 1e-9;
-  for (int i = 0; i < m->nv; i++) {
-    std::vector<mjtNum> direction(m->nv, 0);
-    direction[i] = 1;
-    mjtNum energy[2];
-    for (int k = 0; k < 2; k++) {
-      mju_copy(d->qpos, m->qpos0, m->nq);
-      mj_integratePos(m.get(), d->qpos, direction.data(), k ? h : -h);
-      mj_forward(m.get(), d.get());
-      mj_energyPos(m.get(), d.get());
-      energy[k] = d->energy[0];
+    // Check every generalized force, including the local-axis free-joint torques.
+    const mjtNum h = sizeof(mjtNum) == sizeof(float) ? 1e-4 : 1e-7;
+    const mjtNum tol = sizeof(mjtNum) == sizeof(float) ? 1e-4 : 1e-9;
+    for (int i = 0; i < m->nv; i++) {
+      std::vector<mjtNum> direction(m->nv, 0);
+      direction[i] = 1;
+      mjtNum energy[2];
+      for (int k = 0; k < 2; k++) {
+        mju_copy(d->qpos, m->qpos0, m->nq);
+        mj_integratePos(m.get(), d->qpos, direction.data(), k ? h : -h);
+        mj_forward(m.get(), d.get());
+        mj_energyPos(m.get(), d.get());
+        energy[k] = d->energy[0];
+      }
+      EXPECT_NEAR(force[i], -(energy[1]-energy[0])/(2*h), tol);
     }
-    EXPECT_NEAR(force[i], -(energy[1]-energy[0])/(2*h), tol);
-  }
 
-  mj_resetData(m.get(), d.get());
-  mj_forward(m.get(), d.get());
-  mjtNum total_force[3] = {}, total_torque[3] = {};
-  for (int i = 0; i < 2; i++) {
-    mjtNum spin[3], orbital[3];
-    mju_mulMatVec3(spin, d->xmat + 9*(i+1), force.data()+6*i+3);
-    mju_cross(orbital, d->xpos + 3*(i+1), force.data()+6*i);
-    mju_addTo3(total_force, force.data()+6*i);
-    mju_addTo3(total_torque, spin);
-    mju_addTo3(total_torque, orbital);
+    mj_resetData(m.get(), d.get());
+    mj_forward(m.get(), d.get());
+    mjtNum total_force[3] = {}, total_torque[3] = {};
+    for (int i = 0; i < 2; i++) {
+      mjtNum spin[3], orbital[3];
+      mju_mulMatVec3(spin, d->xmat + 9*(i+1), force.data()+6*i+3);
+      mju_cross(orbital, d->xpos + 3*(i+1), force.data()+6*i);
+      mju_addTo3(total_force, force.data()+6*i);
+      mju_addTo3(total_torque, spin);
+      mju_addTo3(total_torque, orbital);
+    }
+    EXPECT_NEAR(mju_norm3(total_force), 0, tol);
+    EXPECT_NEAR(mju_norm3(total_torque), 0, tol);
+  };
+  check(xml, 7);
+  std::string finite = xml;
+  finite.replace(finite.find("dipolearray"), 11, "finite");
+  check(finite, 7);
+  finite.insert(finite.find("site=\"b\""), "fieldmodel=\"finite\" ");
+  check(finite, 12);
+}
+
+TEST_F(PassiveTest, FiniteCylinderAzimuthalDerivative) {
+  // A unit y dipole on the x-z plane measures G_yy = Br/rho through Fy.
+  // References from direct quadrature of the bound-current Biot-Savart integral.
+  const char* xml = R"(
+    <mujoco><option gravity="0 0 0" integrator="implicit"/>
+      <worldbody><site name="source" type="cylinder" size=".005 .0015"/>
+      <body><freejoint/><geom size=".001"/><site name="probe" size=".001"/></body>
+      </worldbody><magnetism>
+      <permanent name="source" site="source" magnetization="0 0 1000000" fieldmodel="finite"/>
+      <permanent name="probe" site="probe" magnetization="0 238732414.637843 0"/>
+      </magnetism></mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  MjDataPtr d = MakeData(m);
+  const double samples[][3] = {{.008, .004, 6.3081774931}, {0, .004, 25.8342540263},
+                               {.005, .004, 21.7823356497}, {.003, .0015, 36.4661520671}};
+  for (const auto& sample : samples) {
+    d->qpos[0] = sample[0];
+    d->qpos[2] = sample[1];
+    mj_forward(m.get(), d.get());
+    EXPECT_NEAR(d->qfrc_passive[1], sample[2], sizeof(mjtNum) == 4 ? 1e-4 : 1e-8);
   }
-  EXPECT_NEAR(mju_norm3(total_force), 0, tol);
-  EXPECT_NEAR(mju_norm3(total_torque), 0, tol);
 }
 
 TEST_F(PassiveTest, DisableFlags) {

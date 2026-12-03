@@ -108,6 +108,7 @@
 enum magneticfieldmodel {
   dipole = 0
   dipolearray = 1
+  finite = 2
 }
 
 enum coordinate {

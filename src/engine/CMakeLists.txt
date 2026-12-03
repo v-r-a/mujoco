@@ -66,6 +66,7 @@ set(MUJOCO_ENGINE_SRCS
     engine_metric.h
     engine_name.c
     engine_name.h
+    engine_magnetic.c
     engine_passive.c
     engine_passive.h
     engine_plugin.cc
