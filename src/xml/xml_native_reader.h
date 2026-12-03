@@ -15,6 +15,7 @@
 #ifndef MUJOCO_SRC_XML_XML_NATIVE_READER_H_
 #define MUJOCO_SRC_XML_XML_NATIVE_READER_H_
 
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -102,6 +103,13 @@ class mjXReader : public mjXBase {
 
   static const mjXSchema& Schema();  // shared schema used for validation
   const mjsDefault*       GetClass(tinyxml2::XMLElement* section);  // get default class name
+
+  struct MagneticSite {
+    tinyxml2::XMLElement* element;
+    bool replicated;
+  };
+  std::map<std::string, MagneticSite> magnetic_sites_;
+  void ReadPermanent(tinyxml2::XMLElement* elem, mjsSite* site);
 
   bool readingdefaults;  // true while reading defaults
 

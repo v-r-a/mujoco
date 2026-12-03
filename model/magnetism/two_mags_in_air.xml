@@ -28,8 +28,6 @@
     </replicate>
   </worldbody>
   <magnetism>
-    <permanent name="mag_dipole0" site="mag_dipole0" magnetization="0 0 318309.886183791" fieldmodel="dipole" />
-    <permanent name="mag_dipole1" site="mag_dipole1" magnetization="0 0 318309.886183791" fieldmodel="dipole" />
-    <permanent name="mag_dipole2" site="mag_dipole2" magnetization="0 0 318309.886183791" fieldmodel="dipole" />
+    <permanent name="mag_dipole" site="mag_dipole" magnetization="0 0 318309.886183791" fieldmodel="dipole" />
   </magnetism>
 </mujoco>

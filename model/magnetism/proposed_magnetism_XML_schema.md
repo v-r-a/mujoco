@@ -31,7 +31,7 @@ Unique name of the permanent magnet within the magnetism block.
 
 **site**: string, required
 
-Name of the site to which this object is attached. Its parent body receives the magnetic wrench.
+Name of the site to which this object is attached. When the site is inside a worldbody `replicate`, its unsuffixed name applies this declaration to every copy. Magnet names receive the same suffixes as their sites. An explicit suffixed site name selects that copy. Its parent body receives the magnetic wrench.
 
 **magnetization**: real(3), required
 

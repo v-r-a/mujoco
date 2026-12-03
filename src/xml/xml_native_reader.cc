@@ -307,6 +307,17 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
     Sensor(section);
   }
 
+  magnetic_sites_.clear();
+  if (XMLElement* section = FirstChildElement(root, "magnetism")) {
+    for (XMLElement* elem = FirstChildElement(section); elem; elem = NextSiblingElement(elem)) {
+      std::string target;
+      ReadAttrTxt(elem, "site", target, true);
+      if (!magnetic_sites_.emplace(target, MagneticSite{elem, false}).second) {
+        throw mjXError(elem, "duplicate magnetic site '%s'", target.c_str());
+      }
+    }
+  }
+
   // set deepcopy flag to true to copy child specs during attach calls
   mjs_setDeepCopy(spec, true);
 
@@ -318,31 +329,12 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
   // set deepcopy flag to false to disable copying during attach in all future calls
   mjs_setDeepCopy(spec, false);
 
-  // Resolve magnetic sites after body-tree replication and attachment.
-  if (XMLElement* section = FirstChildElement(root, "magnetism")) {
-    for (XMLElement* elem = FirstChildElement(section); elem; elem = NextSiblingElement(elem)) {
-      std::string name, target, text;
-      ReadAttrTxt(elem, "site", target, true);
-      mjsElement* el = mjs_findElement(spec, mjOBJ_SITE, target.c_str());
-      if (!el) throw mjXError(elem, "unknown magnetic site '%s'", target.c_str());
-      mjsSite* site = mjs_asSite(el);
-      if (*mjs_getString(site->magnetname)) throw mjXError(elem, "duplicate magnetic site");
-      ReadAttrTxt(elem, "name", name, true);
-      if (name.empty()) throw mjXError(elem, "empty permanent magnet name");
-      mjs_setString(site->magnetname, name.c_str());
-      ReadAttr(elem, "magnetization", 3, site->magnetization, text, true);
-      int model = 0;
-      MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
-      site->finitefield = model == 2;
-      if (model != 0) {
-        site->axialpoints = 2;
-        site->ringpoints = 3;
-        ReadAttrInt(elem, "axialpoints", &site->axialpoints);
-        ReadAttrInt(elem, "ringpoints", &site->ringpoints);
-        if (site->axialpoints < 2) throw mjXError(elem, "axialpoints must be at least 2");
-      } else if (elem->Attribute("axialpoints") || elem->Attribute("ringpoints")) {
-        throw mjXError(elem, "axialpoints and ringpoints require an array or a finite cylinder");
-      }
+  // Explicit references can name a final, suffixed site (including attached sites).
+  for (const auto& [target, decl] : magnetic_sites_) {
+    if (mjsElement* site = mjs_findElement(spec, mjOBJ_SITE, target.c_str())) {
+      ReadPermanent(decl.element, mjs_asSite(site));
+    } else if (!decl.replicated) {
+      throw mjXError(decl.element, "unknown magnetic site '%s'", target.c_str());
     }
   }
 
@@ -351,6 +343,28 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
   for (XMLElement* section = FirstChildElement(root, "keyframe"); section;
        section             = NextSiblingElement(section, "keyframe")) {
     Keyframe(section);
+  }
+}
+
+
+void mjXReader::ReadPermanent(XMLElement* elem, mjsSite* site) {
+  std::string name, text;
+  if (*mjs_getString(site->magnetname)) throw mjXError(elem, "duplicate magnetic site");
+  ReadAttrTxt(elem, "name", name, true);
+  if (name.empty()) throw mjXError(elem, "empty permanent magnet name");
+  mjs_setString(site->magnetname, name.c_str());
+  ReadAttr(elem, "magnetization", 3, site->magnetization, text, true);
+  int model = 0;
+  MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
+  site->finitefield = model == 2;
+  if (model != 0) {
+    site->axialpoints = 2;
+    site->ringpoints = 3;
+    ReadAttrInt(elem, "axialpoints", &site->axialpoints);
+    ReadAttrInt(elem, "ringpoints", &site->ringpoints);
+    if (site->axialpoints < 2) throw mjXError(elem, "axialpoints must be at least 2");
+  } else if (elem->Attribute("axialpoints") || elem->Attribute("ringpoints")) {
+    throw mjXError(elem, "axialpoints and ringpoints require an array or a finite cylinder");
   }
 }
 
@@ -2324,6 +2338,19 @@ void mjXReader::Body(XMLElement* section, mjsBody* body, mjsFrame* frame, const 
 
       // parse subtree
       Body(elem, subtree, pframe, vfs);
+
+      // Bind to the actual subtree before copying it. This also resolves intermediate
+      // names produced by an inner replicate without guessing names from their suffixes.
+      if (!magnetic_sites_.empty()) {
+        for (mjsElement* site = mjs_firstChild(subtree, mjOBJ_SITE, 1); site;
+             site = mjs_nextChild(subtree, site, 1)) {
+          auto it = magnetic_sites_.find(mjs_getString(mjs_getName(site)));
+          if (it != magnetic_sites_.end()) {
+            ReadPermanent(it->second.element, mjs_asSite(site));
+            it->second.replicated = true;
+          }
+        }
+      }
 
       // update pframe and attach
       for (int i = 0; i < count; i++) {

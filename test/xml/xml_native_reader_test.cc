@@ -4861,6 +4861,28 @@ TEST_F(ActuatorParseTest, GroupDisableTooBig) {
 
 // ------------- test sensor parsing -------------------------------------------
 
+using MagneticSiteParseTest = MujocoTest;
+
+TEST_F(MagneticSiteParseTest, NestedReplicateCopiesMagnetToEachSite) {
+  constexpr char xml[] = R"(
+    <mujoco>
+      <worldbody>
+        <replicate count="2" sep="_">
+          <replicate count="3" sep="-"><site name="core" size=".01"/></replicate>
+        </replicate>
+        <site name="core7" size=".01"/>
+      </worldbody>
+      <magnetism><permanent name="pm" site="core" magnetization="0 0 1"/></magnetism>
+    </mujoco>)";
+  std::array<char, 1024> error{};
+  MjModelPtr m = LoadModelFromString(xml, error.data(), error.size());
+  ASSERT_NE(m.get(), nullptr) << error.data();
+  ASSERT_EQ(m->nmagpoint, 6);
+  for (int i = 0; i < 6; ++i) {
+    EXPECT_NE(m->magpoint_site[i], mj_name2id(m.get(), mjOBJ_SITE, "core7"));
+  }
+}
+
 using SensorParseTest = MujocoTest;
 
 TEST_F(SensorParseTest, UserObjTypeNoName) {

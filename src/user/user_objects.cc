@@ -5028,7 +5028,7 @@ void mjCSite::CopyFromSpec() {
 
 
 void mjCSite::NameSpace(const mjCModel* m) {
-  if (!spec_magnetname_.empty() && model != m) {
+  if (!spec_magnetname_.empty()) {
     spec_magnetname_ = m->prefix + spec_magnetname_ + m->suffix;
   }
   mjCBase::NameSpace(m);
