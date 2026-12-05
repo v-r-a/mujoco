@@ -17,9 +17,9 @@
 
 #include <mujoco/mjtype.h>
 
-// Local B and optional Cartesian Jacobian for a uniformly axially magnetised cylinder.
-// Returns zero on the ideal sidewall (including its sharp rims).
+// Local B and optional Cartesian Jacobian for a uniformly magnetised cylinder.
+// Returns zero on the ideal sidewall or on an end face with transverse magnetisation.
 int mj_fieldCylinder(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
-                     mjtNum radius, mjtNum halfheight, mjtNum magnetization);
+                     mjtNum radius, mjtNum halfheight, const mjtNum magnetization[3]);
 
 #endif

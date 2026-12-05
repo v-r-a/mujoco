@@ -492,7 +492,7 @@ typedef struct mjModel_ {
   float*    geom_rgba;            // rgba when material is omitted            (ngeom x 4)
 
   // sites
-  mjtNum*   site_finiteM;         // signed axial magnetisation of finite sources (nsite x 1)
+  mjtNum*   site_finiteM;         // site-local magnetisation of finite sources (nsite x 3)
   int*      magpoint_site;        // owning site                             (nmagpoint x 1)
   mjtNum*   magpoint_pos;         // position in site coordinates, m         (nmagpoint x 3)
   mjtNum*   magpoint_moment;      // local dipole moment, A m^2              (nmagpoint x 3)

@@ -441,7 +441,7 @@ typedef struct mjsGeom_ {          // geom specification
 typedef struct mjsSite_ {          // site specification
   mjsElement* element;             // element type
 
-  int finitefield;                 // axially magnetised finite-cylinder field
+  int finitefield;                 // uniformly magnetised finite-cylinder field
   mjString* magnetname;            // permanent magnet attached to this site (empty: none)
   double magnetization[3];         // site-local magnetisation in A/m
   int axialpoints;                 // 0 for a single dipole

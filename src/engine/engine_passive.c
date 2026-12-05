@@ -71,8 +71,8 @@ static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
   mju_mulMatTVec3(localMoment, rot, moment);
   mju_scl3(localMoment, localMoment, weight);
   if (!mj_fieldCylinder(field, qfrc ? grad : NULL, local, size[0], size[1],
-                        m->site_finiteM[site])) {
-    mjERROR("magnetic receiver lies on the ideal current sheet of site %d", site);
+                        m->site_finiteM+3*site)) {
+    mjERROR("magnetic receiver lies on a magnetic material interface of site %d", site);
   }
   if (qfrc) {
     mjtNum force[3], torque[3], temp[3];
@@ -112,7 +112,8 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
       if (m->body_weldid[a] == m->body_weldid[b]) continue;
 
       int si = m->magpoint_site[i], sj = m->magpoint_site[j];
-      int fi = m->site_finiteM[si] != 0, fj = m->site_finiteM[sj] != 0;
+      int fi = !mju_isZero(m->site_finiteM+3*si, 3);
+      int fj = !mju_isZero(m->site_finiteM+3*sj, 3);
       if (fi || fj) {
         // Each site's compiled samples are contiguous. Its closed-form source
         // field is evaluated once per target point. Two extended bodies use

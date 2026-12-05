@@ -16,6 +16,7 @@
 
 #include <float.h>
 #include <math.h>
+#include <stddef.h>
 
 // Bulirsch's complete elliptic integral CEL(kc,p,c,s), positive-p branch.
 // Pass sqrt(p) and s/sqrt(p) directly: this retains the one-sided limit
@@ -38,7 +39,7 @@ static double cel(double kc, double rootp, double c, double scaled_s) {
 
 // Caciagli et al., JMMM 456 (2018), 423-432, Sec. 3, Eqs. (3)-(6).
 // Uniform axial magnetization. h is the half-length; G[i,j] = dB_i/dx_j.
-int mj_fieldCylinder(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
+static int axialField(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
                      mjtNum R, mjtNum h, mjtNum M) {
   double rho = hypot(x[0], x[1]), z = x[2], scale = 4e-7*M;
   double br = 0, bz = 0, brz = 0, bzz = 0;
@@ -115,6 +116,64 @@ int mj_fieldCylinder(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
     G[2] = G[6] = brz*c;
     G[5] = G[7] = brz*s;
     G[8] = bzz;
+  }
+  return 1;
+}
+
+
+// Superposition of the longitudinal and transverse solutions of Caciagli et al.
+// (2018), Eqs. 3 and 21. In the local cylindrical frame the field map has
+// diagonal coefficients A,T,Z and a symmetric radial-axial coefficient C.
+// Its H-field trace is zero outside and -1 inside (per unit magnetisation).
+int mj_fieldCylinder(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
+                     mjtNum R, mjtNum h, const mjtNum M[3]) {
+  if (!M[0] && !M[1]) return axialField(B, G, x, R, h, M[2]);
+  double rho = hypot(x[0], x[1]), z = x[2];
+  if (rho <= R && fabs(z) == h) return 0;  // transverse B jumps at the end face
+  mjtNum axial[3], jac[9];
+  if (!axialField(axial, G ? jac : NULL, x, R, h, 1)) return 0;
+  const double mu0 = 4e-7*3.14159265358979323846;
+  double c = rho ? x[0]/rho : 1, s = rho ? x[1]/rho : 0;
+  double mr = c*M[0]+s*M[1], mt = -s*M[0]+c*M[1];
+  double C = c*axial[0]+s*axial[1], Z = axial[2];
+  double T = 0, D = 0;  // tangential H coefficient (times mu0), and (A-T)/rho
+  if (rho < 0.001*fmin(hypot(R,z+h), hypot(R,z-h))) {
+    // Regular series of the azimuthal order-one scalar potential about the axis.
+    double second = 0;
+    for (int end = -1; end <= 1; end += 2) {
+      double u = z+end*h, d = hypot(R,u);
+      second += end*0.75*mu0*(R/d)*(R/d)*(u/d)/(d*d);
+    }
+    D = -rho*second/4;
+    T = (-Z-rho*D)/2;
+  } else {
+    double sum = R+rho, gamma = (rho-R)/sum;
+    for (int end = -1; end <= 1; end += 2) {
+      double u = z+end*h, d = hypot(sum,u), k = hypot(rho-R,u)/d;
+      // P3 of Eq. 21: beta times [D_ell - gamma^2*(Pi-K)/(1-gamma^2)].
+      double g = fabs(gamma);
+      double p3 = cel(k,1,0,1) - (g ? cel(k,g,0,g) : 0);
+      T -= end*4e-7*(R/rho)*(u/d)*p3;
+    }
+    D = (-Z-2*T)/rho;
+  }
+  double A = -Z-T;
+  double material = (rho < R && fabs(z) < h) ? mu0 : 0;
+  double br = (A+material)*mr, bt = (T+material)*mt;
+  B[0] = axial[0]*M[2] + c*br-s*bt;
+  B[1] = axial[1]*M[2] + s*br+c*bt;
+  B[2] = Z*M[2]+C*mr;
+  if (G) {
+    double Cr = c*c*jac[0]+2*c*s*jac[1]+s*s*jac[4];
+    double Cz = c*jac[2]+s*jac[5];
+    double rr = (-D-Cz)*mr, tt = D*mr, rt = D*mt;
+    double rz = Cr*mr, tz = (rho ? C/rho : Cr)*mt;
+    G[0] = M[2]*jac[0]+c*c*rr-2*c*s*rt+s*s*tt;
+    G[4] = M[2]*jac[4]+s*s*rr+2*c*s*rt+c*c*tt;
+    G[1] = G[3] = M[2]*jac[1]+c*s*(rr-tt)+(c*c-s*s)*rt;
+    G[2] = G[6] = M[2]*jac[2]+c*rz-s*tz;
+    G[5] = G[7] = M[2]*jac[5]+s*rz+c*tz;
+    G[8] = M[2]*jac[8]+Cz*mr;
   }
   return 1;
 }

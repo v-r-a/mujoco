@@ -101,6 +101,8 @@ TEST_F(PassiveTest, MagneticPairEnergyAndReaction) {
   check(finite, 7);
   finite.insert(finite.find("site=\"b\""), "fieldmodel=\"finite\" ");
   check(finite, 12);
+  finite.replace(finite.find("0 0 100000"), 10, "60000 -30000 75000");
+  check(finite, 12);
 }
 
 TEST_F(PassiveTest, FiniteCylinderFieldAndAzimuthalDerivative) {

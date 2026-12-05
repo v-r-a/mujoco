@@ -2275,9 +2275,8 @@ void mjCModel::SetSizes() {
       if (!std::isfinite(component)) throw mjCError(site, "magnetization must be finite");
     }
     int axial = site->axialpoints, ring = site->ringpoints;
-    if (site->finitefield && (!axial || site->type != mjGEOM_CYLINDER ||
-        site->magnetization[0] != 0 || site->magnetization[1] != 0)) {
-      throw mjCError(site, "finite requires a cylinder with magnetization along site-local z");
+    if (site->finitefield && (!axial || site->type != mjGEOM_CYLINDER)) {
+      throw mjCError(site, "finite requires a cylinder site with axial quadrature");
     }
     if (axial < 0 || axial == 1 || (axial && site->type != mjGEOM_CYLINDER)) {
       throw mjCError(site, "dipolearray requires a cylinder and at least two axialpoints");
@@ -3210,7 +3209,9 @@ void mjCModel::CopyTree(mjModel* m) {
       mjCSite* ps  = pb->sites[j];
       int      sid = ps->id;
 
-      m->site_finiteM[sid] = ps->finitefield ? ps->magnetization[2] : 0;
+      for (int k = 0; k < 3; k++) {
+        m->site_finiteM[3*sid+k] = ps->finitefield ? ps->magnetization[k] : 0;
+      }
       // Convert magnetisation into the dipole moment of the compiled site volume.
       if (!ps->spec_magnetname_.empty()) {
         double radius = ps->size[0];
