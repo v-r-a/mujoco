@@ -29,7 +29,7 @@
     <body name="big_magnet" pos="0.1 0.1 0.1">
       <geom name="c1" pos="0.005 0. 0." euler="0 90 0" size="0.005 0.005" type="cylinder" density="7700" rgba="0 0 1 0.8" />
       <geom name="c2" pos="-0.005 0. 0." euler="0 90 0" size="0.005 0.005" type="cylinder" density="7700" rgba="1 0 0 0.8" />
-      <site name="mag" type="cylinder" size="0.005 0.01" euler="0 90 0" rgba="1 1 1 1" />
+      <site name="large_core" type="cylinder" size="0.005 0.01" euler="0 90 0" rgba="1 1 1 1" />
     </body>
   </worldbody>
   <magnetism>
@@ -69,6 +69,6 @@
     <permanent name="mag53" site="mag53" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
     <permanent name="mag54" site="mag54" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
     <permanent name="mag55" site="mag55" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag" site="mag" magnetization="0 0 -477464.829275686" fieldmodel="dipole" />
+    <permanent name="mag" site="large_core" magnetization="0 0 -477464.829275686" fieldmodel="dipole" />
   </magnetism>
 </mujoco>

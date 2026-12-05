@@ -79,6 +79,17 @@ Zero places one dipole on the axis in each slice. A positive count places equall
 
 Each unordered pair of points on different rigid assemblies contributes one interaction energy. The engine applies equal and opposite forces at the two sample positions and accounts for their separation in the reaction torque. An exact coincidence between interacting dipoles is singular. Near contact, validate the force and its sensitivity to rotation against a reference for the physical geometry. Rotation about the cylinder axis can expose angular sampling error.
 
+## Solenoid and soft-iron examples
+
+Open these XMLs in the branch build of `simulate`. All four use the implicit integrator.
+
+| File | What to observe |
+| --- | --- |
+| `solenoid_bell.xml` | Set `coil_amps` to 2 A to strike the gong, then set it to zero to release. Repeat the current pulse for successive strikes. |
+| `magnet_iron.xml` | An obliquely magnetised finite cylinder attracts a guided iron bead from rest. |
+| `fridge_iron_latch.xml` | Select the `ajar` keyframe. The door magnets attract the two passive iron inserts in the cabinet and pull the door closed. |
+| `captive_solenoid.xml` | Vary `coil_amps` and observe the bounded stroke and spring return. Reversing current gives the same attraction. |
+
 ## Example model
 
 This example contains three permanent magnets resting on a horizontal plane. Each is free to translate and rotate in three dimensions. Initially, the rod stands on one end and the two discs lie flat. All three are magnetised along their cylinder axes, initially pointing upwards.

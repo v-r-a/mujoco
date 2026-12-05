@@ -1,0 +1,23 @@
+<mujoco model="Permanent magnet attracting soft iron">
+  <option integrator="implicit" timestep=".0002" gravity="0 0 0"/>
+  <default>
+    <geom solref=".001 1" solimp=".95 .99 .0001"/>
+    <joint solreflimit=".001 1" solimplimit=".95 .99 .0001"/>
+  </default>
+  <statistic center="0 0 .018" extent=".065"/>
+  <worldbody>
+    <light pos="0 -.1 .2"/>
+    <geom type="plane" size=".06 .04 .002" rgba=".24 .26 .29 1"/>
+    <geom type="cylinder" pos="0 0 .029" size=".008 .004" rgba=".75 .15 .1 1"/>
+    <site name="disc" type="cylinder" pos="0 0 .029" size=".008 .004" rgba="0 0 0 0"/>
+    <body name="iron_bead" pos="0 0 .010">
+      <joint name="guide" type="slide" axis="0 0 1" limited="true" range="0 .014" damping=".025"/>
+      <geom type="sphere" size=".003" density="7800" rgba=".4 .44 .49 1"/>
+      <site name="bead" size=".003" rgba="0 0 0 0"/>
+    </body>
+  </worldbody>
+  <magnetism>
+    <permanent name="disc_magnet" site="disc" magnetization="50000 0 250000" fieldmodel="finite"/>
+    <ferromagnet name="bead_material" site="bead" relativepermeability="500"/>
+  </magnetism>
+</mujoco>
