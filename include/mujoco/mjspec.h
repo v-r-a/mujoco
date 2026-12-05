@@ -441,6 +441,8 @@ typedef struct mjsGeom_ {          // geom specification
 typedef struct mjsSite_ {          // site specification
   mjsElement* element;             // element type
 
+  int coilturns;                   // thin solenoid, turns distributed along local z
+  double coilcurrent;              // prescribed amperes, or NaN for a current actuator
   int finitefield;                 // uniformly magnetised finite-cylinder field
   mjString* magnetname;            // permanent magnet attached to this site (empty: none)
   double magnetization[3];         // site-local magnetisation in A/m
@@ -788,6 +790,7 @@ typedef struct mjsWrap_ {          // wrapping object specification
 
 typedef struct mjsActuator_ {      // actuator specification
   mjsElement* element;             // element type
+  int currentdrive;                // ideal current source on the target solenoid site
   mjtActuator type;                // element the actuator is written with
 
   // gain, bias

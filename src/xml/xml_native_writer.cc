@@ -1615,6 +1615,15 @@ XMLElement* mjXWriter::OneActuator(XMLElement* section, const mjCActuator* pactu
   const mjsActuator* actuator = Values<mjsActuator>(pactuator);
   const mjsActuator& defact   = def->Actuator().spec;
 
+  if (actuator->currentdrive && !writingdefaults) {
+    XMLElement* elem = InsertEnd(section, "current");
+    auto* site = static_cast<mjCSite*>(model->GetObject(mjOBJ_SITE, base->trnid[0]));
+    WriteAttrTxt(elem, "name", base->name);
+    WriteAttrTxt(elem, "solenoid", *site->spec.magnetname);
+    if (actuator->ctrllimited == mjLIMITED_TRUE) WriteAttr(elem, "ctrlrange", 2, actuator->ctrlrange);
+    return elem;
+  }
+
   // the tag: a plugin, the shortcut which gives the actuator back, or general
   mjXShortcut             s = {}, d = {};
   const mjXActuatorEntry* entry = ShortcutEntry(actuator, def, &s, &d);
@@ -1943,12 +1952,17 @@ string mjXWriter::Write(char* error, size_t error_sz) {
     auto* site = static_cast<mjCSite*>(model->GetObject(mjOBJ_SITE, i));
     if (site->spec.magnetname->empty()) continue;
     if (!magnets) magnets = InsertEnd(root, "magnetism");
-    XMLElement* elem = InsertEnd(magnets, "permanent");
+    XMLElement* elem = InsertEnd(magnets, site->spec.coilturns ? "solenoid" : "permanent");
     WriteAttrTxt(elem, "name", *site->spec.magnetname);
     WriteAttrTxt(elem, "site", site->name);
-    WriteAttr(elem, "magnetization", 3, site->spec.magnetization);
+    if (site->spec.coilturns) {
+      elem->SetAttribute("turns", site->spec.coilturns);
+      if (std::isfinite(site->spec.coilcurrent)) WriteAttr(elem, "current", 1, &site->spec.coilcurrent);
+    } else {
+      WriteAttr(elem, "magnetization", 3, site->spec.magnetization);
+    }
     if (site->spec.axialpoints) {
-      elem->SetAttribute("fieldmodel", site->spec.finitefield ? "finite" : "dipolearray");
+      if (!site->spec.coilturns) elem->SetAttribute("fieldmodel", site->spec.finitefield ? "finite" : "dipolearray");
       elem->SetAttribute("axialpoints", site->spec.axialpoints);
       elem->SetAttribute("ringpoints", site->spec.ringpoints);
     }

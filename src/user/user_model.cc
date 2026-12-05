@@ -2970,7 +2970,8 @@ static void MagneticAxialRule(int count, std::vector<double>& z, std::vector<dou
 
 // Store local samples so rigid-body motion only requires coordinate transforms.
 static int CompileMagnetPoints(mjModel* m, int adr, int site, const mjsSite& spec,
-                               double radius, double halfheight, double volume) {
+                               double radius, double halfheight, double volume,
+                               const double magnetization[3]) {
   int slices = std::max(1, spec.axialpoints);
   int points = std::max(1, spec.ringpoints);
   std::vector<double> z(slices, 0), weight(slices, 1);
@@ -2984,7 +2985,7 @@ static int CompileMagnetPoints(mjModel* m, int adr, int site, const mjsSite& spe
       m->magpoint_pos[3*adr+1] = rho * std::sin(phi);
       m->magpoint_pos[3*adr+2] = halfheight * z[i];
       for (int k = 0; k < 3; k++) {
-        m->magpoint_moment[3*adr+k] = volume * (weight[i]/points) * spec.magnetization[k];
+        m->magpoint_moment[3*adr+k] = volume * (weight[i]/points) * magnetization[k];
       }
     }
   }
@@ -3209,8 +3210,15 @@ void mjCModel::CopyTree(mjModel* m) {
       mjCSite* ps  = pb->sites[j];
       int      sid = ps->id;
 
+      m->site_currentactuator[sid] = -1;
+      double M[3];
+      mjuu_copyvec(M, ps->magnetization, 3);
+      if (ps->coilturns) {
+        double I = std::isnan(ps->coilcurrent) ? 1 : ps->coilcurrent;
+        M[2] = ps->coilturns * I / (2*ps->size[1]);
+      }
       for (int k = 0; k < 3; k++) {
-        m->site_finiteM[3*sid+k] = ps->finitefield ? ps->magnetization[k] : 0;
+        m->site_finiteM[3*sid+k] = ps->finitefield ? M[k] : 0;
       }
       // Convert magnetisation into the dipole moment of the compiled site volume.
       if (!ps->spec_magnetname_.empty()) {
@@ -3218,7 +3226,7 @@ void mjCModel::CopyTree(mjModel* m) {
         double volume = ps->type == mjGEOM_CYLINDER
                             ? 2 * mjPI * radius * radius * ps->size[1]
                             : (4.0 / 3.0) * mjPI * radius * radius * radius;
-        magadr = CompileMagnetPoints(m, magadr, sid, ps->spec, radius, ps->size[1], volume);
+        magadr = CompileMagnetPoints(m, magadr, sid, ps->spec, radius, ps->size[1], volume, M);
       }
 
       // set site fields
@@ -4232,6 +4240,14 @@ void mjCModel::CopyObjects(mjModel* m) {
     m->actuator_biastype[i]       = pac->biastype;
     m->actuator_trnid[2 * i]      = pac->trnid[0];
     m->actuator_trnid[2 * i + 1]  = pac->trnid[1];
+    if (pac->currentdrive) {
+      int site = pac->trnid[0];
+      if (!sites_[site]->coilturns || !std::isnan(sites_[site]->coilcurrent) ||
+          m->site_currentactuator[site] != -1) {
+        throw mjCError(pac, "current actuator requires a solenoid with no other current source");
+      }
+      m->site_currentactuator[site] = i;
+    }
     m->actuator_actnum[i]         = pac->actdim;
     m->actuator_actadr[i]         = m->actuator_actnum[i] ? adr : -1;
     pac->actadr_                  = m->actuator_actadr[i];
@@ -4337,6 +4353,12 @@ void mjCModel::CopyObjects(mjModel* m) {
     // calculate address and advance
     m->sensor_adr[i]  = adr;
     adr              += psen->dim;
+  }
+
+  for (const mjCSite* site : sites_) {
+    if (site->coilturns && std::isnan(site->coilcurrent) && m->site_currentactuator[site->id] < 0) {
+      throw mjCError(site, "solenoid requires a fixed current or a current actuator");
+    }
   }
 
   // numeric fields

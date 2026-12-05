@@ -1084,10 +1084,11 @@
 
   <xs:complexType name="actuator">
     <xs:annotation>
-      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): general (*), motor (*), position (*), velocity (*), intvelocity (*), orientation (*), pid (*), damper (*), cylinder (*), muscle (*), adhesion (*), dcmotor (*), actuator_plugin (*)</xs:documentation>
+      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): general (*), current (*), motor (*), position (*), velocity (*), intvelocity (*), orientation (*), pid (*), damper (*), cylinder (*), muscle (*), adhesion (*), dcmotor (*), actuator_plugin (*)</xs:documentation>
     </xs:annotation>
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="general" type="general"/>
+      <xs:element name="current" type="current"/>
       <xs:element name="motor" type="motor"/>
       <xs:element name="position" type="position"/>
       <xs:element name="velocity" type="velocity"/>
@@ -1164,9 +1165,10 @@
 
   <xs:complexType name="magnetism">
     <xs:annotation>
-      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): permanent (*)</xs:documentation>
+      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): solenoid (*), permanent (*)</xs:documentation>
     </xs:annotation>
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="solenoid" type="solenoid"/>
       <xs:element name="permanent" type="permanent"/>
       <xs:element name="include" type="include"/>
     </xs:choice>
@@ -2777,6 +2779,12 @@
     <xs:attribute name="actearly" type="kw_bool"/>
   </xs:complexType>
 
+  <xs:complexType name="current">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="solenoid" type="xs:string" use="required"/>
+    <xs:attribute name="ctrlrange" type="double2"/>
+  </xs:complexType>
+
   <xs:complexType name="motor">
     <xs:attribute name="name" type="xs:string"/>
     <xs:attribute name="class" type="xs:string"/>
@@ -3916,6 +3924,33 @@
     <xs:attribute name="reftype" type="xs:string"/>
     <xs:attribute name="refname" type="xs:string"/>
     <xs:attribute name="user" type="doublelist"/>
+  </xs:complexType>
+
+  <xs:complexType name="solenoid">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="site" type="xs:string" use="required"/>
+    <xs:attribute name="turns" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="1"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="current" type="xs:double"/>
+    <xs:attribute name="axialpoints">
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="2"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="ringpoints">
+      <xs:simpleType>
+        <xs:restriction base="xs:int">
+          <xs:minInclusive value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
 
   <xs:complexType name="permanent">

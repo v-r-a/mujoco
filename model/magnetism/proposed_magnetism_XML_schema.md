@@ -11,6 +11,12 @@ This implementation targets MuJoCo 4.1.0, branch `magnetism_trial_1`. The site d
 
 The material, winding, current-drive and derivative options in the future proposal below describe later work.
 
+A thin winding uses `<solenoid name="coil" site="winding" turns="100"/>` and
+`<actuator><current name="amps" solenoid="coil" ctrlrange="-1 1"/></actuator>`.
+Set the scalar control in amperes. Alternatively specify a fixed `current` on the
+winding. The cylinder field uses equivalent magnetisation $M_z=NI/(2h)$.
+The ideal current drive has no electrical time constant or back-EMF.
+
 ### Attribute types
 
 `string`, `int` and `real` denote scalar values. A number in parentheses specifies the length of an array. Brackets list the accepted keywords. A quoted value gives the internal default. An attribute marked **required** must be supplied. An attribute marked **optional** has no fixed internal default. Its description gives any inheritance, automatic selection or conditional requirement. [MuJoCo XML Reference](https://mujoco.readthedocs.io/en/stable/XMLreference.html#attribute-types)

@@ -332,7 +332,7 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
   // Explicit references can name a final, suffixed site (including attached sites).
   for (const auto& [target, decl] : magnetic_sites_) {
     if (mjsElement* site = mjs_findElement(spec, mjOBJ_SITE, target.c_str())) {
-      ReadPermanent(decl.element, mjs_asSite(site));
+      ReadMagneticSite(decl.element, mjs_asSite(site));
     } else if (!decl.replicated) {
       throw mjXError(decl.element, "unknown magnetic site '%s'", target.c_str());
     }
@@ -347,15 +347,24 @@ void mjXReader::Parse(XMLElement* root, const mjVFS* vfs) {
 }
 
 
-void mjXReader::ReadPermanent(XMLElement* elem, mjsSite* site) {
+void mjXReader::ReadMagneticSite(XMLElement* elem, mjsSite* site) {
   std::string name, text;
   if (*mjs_getString(site->magnetname)) throw mjXError(elem, "duplicate magnetic site");
   ReadAttrTxt(elem, "name", name, true);
   if (name.empty()) throw mjXError(elem, "empty permanent magnet name");
   mjs_setString(site->magnetname, name.c_str());
-  ReadAttr(elem, "magnetization", 3, site->magnetization, text, true);
   int model = 0;
-  MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
+  if (std::string(elem->Name()) == "solenoid") {
+    ReadAttrInt(elem, "turns", &site->coilturns, true);
+    if (site->coilturns <= 0) throw mjXError(elem, "turns must be positive");
+    site->coilcurrent = std::numeric_limits<double>::quiet_NaN();
+    if (ReadAttr(elem, "current", 1, &site->coilcurrent, text) &&
+        !std::isfinite(site->coilcurrent)) throw mjXError(elem, "current must be finite");
+    model = 2;
+  } else {
+    ReadAttr(elem, "magnetization", 3, site->magnetization, text, true);
+    MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
+  }
   site->finitefield = model == 2;
   if (model != 0) {
     site->axialpoints = 2;
@@ -1253,6 +1262,34 @@ static bool ReadInputSpec(tinyxml2::XMLElement* elem, int* ctrlspec) {
 // actuator element parser
 void mjXReader::OneActuator(XMLElement* elem, mjsActuator* actuator, const mjsDefault* def) {
   string text, type, target, slidersite, refsite;
+
+  if (std::string(elem->Name()) == "current") {
+    std::string name, coil, site;
+    ReadAttrTxt(elem, "name", name, true);
+    ReadAttrTxt(elem, "solenoid", coil, true);
+    auto* root = elem->Parent()->Parent()->ToElement();
+    auto* magnets = FirstChildElement(root, "magnetism");
+    for (auto* item = magnets ? FirstChildElement(magnets, "solenoid") : nullptr; item;
+         item = NextSiblingElement(item, "solenoid")) {
+      if (item->Attribute("name", coil.c_str())) ReadAttrTxt(item, "site", site, true);
+    }
+    if (site.empty()) throw mjXError(elem, "unknown solenoid '%s'", coil.c_str());
+    if (mjs_setName(actuator->element, name.c_str())) throw mjXError(elem, "%s", mjs_getError(spec));
+    mjs_setString(actuator->target, site.c_str());
+    actuator->currentdrive = 1;
+    actuator->trntype = mjTRN_SITE;
+    actuator->gaintype = mjGAIN_FIXED;
+    actuator->gainprm[0] = 1;
+    actuator->biastype = mjBIAS_NONE;
+    actuator->dyntype = mjDYN_NONE;
+    actuator->ctrlspec = 0;
+    actuator->actdim = -1;
+    actuator->forcelimited = mjLIMITED_FALSE;
+    std::fill_n(actuator->gear, 6, 0);  // the winding field supplies the mechanical wrench
+    actuator->ctrllimited = ReadAttr(elem, "ctrlrange", 2, actuator->ctrlrange, text)
+                                ? mjLIMITED_TRUE : mjLIMITED_FALSE;
+    return;
+  }
 
   // input signatures of <general> are scoped by gaintype
   mjtGain inherited_gaintype = actuator->gaintype;
@@ -2346,7 +2383,7 @@ void mjXReader::Body(XMLElement* section, mjsBody* body, mjsFrame* frame, const 
              site = mjs_nextChild(subtree, site, 1)) {
           auto it = magnetic_sites_.find(mjs_getString(mjs_getName(site)));
           if (it != magnetic_sites_.end()) {
-            ReadPermanent(it->second.element, mjs_asSite(site));
+            ReadMagneticSite(it->second.element, mjs_asSite(site));
             it->second.replicated = true;
           }
         }

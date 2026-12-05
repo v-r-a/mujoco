@@ -2105,6 +2105,13 @@
             <attribute name="actearly" type="keyword" valid_values="false true"/>
           </attributes>
         </element>
+        <element name="current" repeated="true" namespace="actuator">
+          <attributes>
+            <attribute name="name" type="identifier" required="true"/>
+            <attribute name="solenoid" type="reference" reference_namespace="solenoid" required="true"/>
+            <attribute name="ctrlrange" type="array" array_type="float" array_size="2"/>
+          </attributes>
+        </element>
         <element name="motor" repeated="true" namespace="actuator">
           <attributes>
             <attribute name="name" type="identifier"/>
@@ -3094,6 +3101,16 @@
     </element>
     <element name="magnetism">
       <children>
+        <element name="solenoid" repeated="true">
+          <attributes>
+            <attribute name="name" type="identifier" required="true"/>
+            <attribute name="site" type="reference" reference_namespace="site" required="true"/>
+            <attribute name="turns" type="int" required="true"/>
+            <attribute name="current" type="float"/>
+            <attribute name="axialpoints" type="int"/>
+            <attribute name="ringpoints" type="int"/>
+          </attributes>
+        </element>
         <element name="permanent" repeated="true">
           <attributes>
             <attribute name="name" type="identifier" required="true"/>

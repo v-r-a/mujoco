@@ -26,7 +26,7 @@ extern "C" {
 //------------------------- passive forces ---------------------------------------------------------
 
 // Magnetic potential and optional generalized force accumulation.
-mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc);
+mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int driven);
 
 // all passive forces
 MJAPI void mj_passive(const mjModel* m, mjData* d);

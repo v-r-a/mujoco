@@ -1500,6 +1500,7 @@ element flexstrain : mjsEquality {
 
 element actuator : mjsActuator {
   child general *
+  child current *
   child motor *
   child position *
   child velocity *
@@ -2157,7 +2158,23 @@ element sensor_plugin : mjsSensor (xml=plugin, output=opaque) {
 #---------------------- custom ---------------------------------------------------------------------
 
 element magnetism {
+  child solenoid *
   child permanent *
+}
+
+element solenoid {
+  name               : id<solenoid> (required)
+  site               : ref<site> (required)
+  turns              : int (required, min=1)
+  current            : double (dim=opaque)
+  axialpoints        : int (min=2)
+  ringpoints         : int (min=0)
+}
+
+element current {
+  name               : id<actuator> (required)
+  solenoid           : ref<solenoid> (required)
+  ctrlrange          : double[2] (dim=opaque)
 }
 
 element permanent {

@@ -981,6 +981,8 @@ void mj_fwdActuation(const mjModel* m, mjData* d) {
   mju_mulMatTVecSparse(d->qfrc_actuator, d->actuator_moment, force, nout, nv,
                        d->moment_rownnz, d->moment_rowadr, d->moment_colind);
 
+  if (m->nmagpoint) mj_magneticInteraction(m, d, d->qfrc_actuator, 1);
+
   // actuator-level gravity compensation
   if (m->flg_gravcomp && !mjDISABLED(mjDSBL_GRAVITY) && mju_norm3(m->opt.gravity)) {
     // number of dofs for each joint type: {mjJNT_FREE, mjJNT_BALL, mjJNT_SLIDE, mjJNT_HINGE}

@@ -90,8 +90,22 @@ static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
   return -mju_dot3(localMoment, field);
 }
 
+// The actuation stage supplies the processed current. Position-stage energy can
+// also be requested before actuation and uses the instantaneous ideal drive.
+static mjtNum coilCurrent(const mjModel* m, const mjData* d, int drive, int forces) {
+  if (drive < 0) return 1;
+  if (forces) return d->actuator_force[m->actuator_outadr[drive]];
+  if (mjDISABLED(mjDSBL_ACTUATION) || mj_actuatorDisabled(m, drive)) return 0;
+  int adr = m->actuator_ctrladr[drive];
+  mjtNum current = d->ctrl[adr];
+  if (!mjDISABLED(mjDSBL_CLAMPCTRL) && m->actuator_ctrllimited[adr]) {
+    return mju_clip(current, m->actuator_ctrlrange[2*adr], m->actuator_ctrlrange[2*adr+1]);
+  }
+  return current;
+}
+
 // Evaluate each unordered pair once. Passing NULL requests potential energy only.
-mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
+mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int driven) {
   if (m->nmagpoint < 2) return 0;
 
   mj_markStack(d);
@@ -118,7 +132,12 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
         // Each site's compiled samples are contiguous. Its closed-form source
         // field is evaluated once per target point. Two extended bodies use
         // the mean of the two quadrature estimates of their mutual energy.
-        mjtNum weight = fi && fj ? 0.5 : 1;
+        int drive_i = m->site_currentactuator[si], drive_j = m->site_currentactuator[sj];
+        if (driven != (drive_i >= 0 || drive_j >= 0)) continue;
+        mjtNum current = coilCurrent(m, d, drive_i, qfrc != NULL)
+                         * coilCurrent(m, d, drive_j, qfrc != NULL);
+        if (!current) continue;
+        mjtNum weight = current * (fi && fj ? 0.5 : 1);
         if (fi && (i == 0 || m->magpoint_site[i-1] != si)) {
           energy += cylinderSample(m, d, si, b, pos+3*j, moment+3*j, weight, qfrc);
         }
@@ -128,6 +147,7 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc) {
         continue;
       }
 
+      if (driven || mju_isZero(moment+3*i, 3) || mju_isZero(moment+3*j, 3)) continue;
       mjtNum n[3], field[3], grad[9];
       mju_sub3(n, pos+3*j, pos+3*i);
       mjtNum r = mju_norm3(n);
@@ -1385,7 +1405,7 @@ void mj_passive(const mjModel* m, mjData* d) {
     }
   }
 
-  mj_magneticInteraction(m, d, d->qfrc_passive);
+  mj_magneticInteraction(m, d, d->qfrc_passive, 0);
 
   // user callback: add custom passive forces
   if (mjcb_passive) {

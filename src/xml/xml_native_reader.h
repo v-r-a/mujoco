@@ -109,7 +109,7 @@ class mjXReader : public mjXBase {
     bool replicated;
   };
   std::map<std::string, MagneticSite> magnetic_sites_;
-  void ReadPermanent(tinyxml2::XMLElement* elem, mjsSite* site);
+  void ReadMagneticSite(tinyxml2::XMLElement* elem, mjsSite* site);
 
   bool readingdefaults;  // true while reading defaults
 

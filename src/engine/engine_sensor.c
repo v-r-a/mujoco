@@ -1750,7 +1750,10 @@ void mj_energyPos(const mjModel* m, mjData* d) {
 
   // init potential energy:  -sum_i body(i).mass * mju_dot(body(i).pos, gravity)
   d->energy[0] = mjDISABLED(mjDSBL_SPRING) && mjDISABLED(mjDSBL_DAMPER)
-                     ? 0 : mj_magneticInteraction(m, d, NULL);
+                     ? 0 : mj_magneticInteraction(m, d, NULL, 0);
+  if (m->nmagpoint && m->nu && !mjDISABLED(mjDSBL_ACTUATION)) {
+    d->energy[0] += mj_magneticInteraction(m, d, NULL, 1);
+  }
   if (!mjDISABLED(mjDSBL_GRAVITY)) {
     for (int i=1; i < m->nbody; i++) {
       d->energy[0] -= m->body_mass[i] * mju_dot3(m->opt.gravity, d->xipos+3*i);
