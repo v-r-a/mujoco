@@ -354,6 +354,22 @@ void mjXReader::ReadMagneticSite(XMLElement* elem, mjsSite* site) {
   if (name.empty()) throw mjXError(elem, "empty permanent magnet name");
   mjs_setString(site->magnetname, name.c_str());
   int model = 0;
+  if (std::string(elem->Name()) == "ferromagnet") {
+    site->softiron = 1;
+    double mur = 1;
+    bool chi = ReadAttr(elem, "susceptibility", 1, &site->susceptibility, text);
+    bool mu = ReadAttr(elem, "relativepermeability", 1, &mur, text);
+    if (chi == mu) throw mjXError(elem, "specify exactly one of susceptibility and relativepermeability");
+    if (mu) site->susceptibility = mur-1;
+    if (!ReadAttr(elem, "demagfactors", 3, site->demagfactors, text)) {
+      std::fill_n(site->demagfactors, 3, -1);
+    } else {
+      for (double n : site->demagfactors) {
+        if (!(n >= 0 && n <= 1)) throw mjXError(elem, "demagfactors must be in [0,1]");
+      }
+    }
+    return;
+  }
   if (std::string(elem->Name()) == "solenoid") {
     ReadAttrInt(elem, "turns", &site->coilturns, true);
     if (site->coilturns <= 0) throw mjXError(elem, "turns must be positive");

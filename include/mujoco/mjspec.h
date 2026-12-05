@@ -441,6 +441,9 @@ typedef struct mjsGeom_ {          // geom specification
 typedef struct mjsSite_ {          // site specification
   mjsElement* element;             // element type
 
+  int softiron;                    // reversible induced point dipole
+  double susceptibility;           // intrinsic isotropic susceptibility
+  double demagfactors[3];          // site-local demagnetising factors, or -1 for automatic
   int coilturns;                   // thin solenoid, turns distributed along local z
   double coilcurrent;              // prescribed amperes, or NaN for a current actuator
   int finitefield;                 // uniformly magnetised finite-cylinder field

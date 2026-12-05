@@ -2271,6 +2271,19 @@ void mjCModel::SetSizes() {
     if (site->type != mjGEOM_CYLINDER && site->type != mjGEOM_SPHERE) {
       throw mjCError(site, "permanent magnet requires a sphere or cylinder site");
     }
+    if (site->softiron) {
+      if (!(std::isfinite(site->susceptibility) && site->susceptibility >= 0)) {
+        throw mjCError(site, "susceptibility must be finite and nonnegative");
+      }
+      if (site->demagfactors[0] != -1) {
+        double sum = 0;
+        for (double n : site->demagfactors) {
+          if (!(n >= 0 && n <= 1)) throw mjCError(site, "invalid demagnetising factor");
+          sum += n;
+        }
+        if (std::abs(sum-1) > 1e-8) throw mjCError(site, "demagfactors must sum to one");
+      }
+    }
     for (double component : site->magnetization) {
       if (!std::isfinite(component)) throw mjCError(site, "magnetization must be finite");
     }
@@ -3226,6 +3239,19 @@ void mjCModel::CopyTree(mjModel* m) {
         double volume = ps->type == mjGEOM_CYLINDER
                             ? 2 * mjPI * radius * radius * ps->size[1]
                             : (4.0 / 3.0) * mjPI * radius * radius * radius;
+        if (ps->softiron) {
+          // Uniform sphere, or the centre demagnetising tensor of a uniform cylinder.
+          double nz = 1.0/3;
+          if (ps->type == mjGEOM_CYLINDER) {
+            double d = std::hypot(radius, ps->size[1]);
+            nz = (radius/d)*(radius/(d+ps->size[1]));
+          }
+          for (int k = 0; k < 3; k++) {
+            double n = ps->demagfactors[0] < 0 ? (k == 2 ? nz : (1-nz)/2) : ps->demagfactors[k];
+            m->site_ironalpha[3*sid+k] = volume/(4e-7*mjPI) *
+                (ps->susceptibility ? 1/(1/ps->susceptibility+n) : 0);
+          }
+        }
         magadr = CompileMagnetPoints(m, magadr, sid, ps->spec, radius, ps->size[1], volume, M);
       }
 

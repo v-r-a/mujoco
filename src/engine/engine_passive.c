@@ -61,19 +61,26 @@ static void dipoleField(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
 // about the receiver sample and the source centre, respectively.
 static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
                              const mjtNum pos[3], const mjtNum moment[3],
-                             mjtNum weight, mjtNum* qfrc) {
+                             mjtNum weight, mjtNum* qfrc, mjtNum* sumB) {
   const mjtNum* center = d->site_xpos+3*site;
   const mjtNum* rot = d->site_xmat+9*site;
   const mjtNum* size = m->site_size+3*site;
   mjtNum offset[3], local[3], field[3], grad[9], localMoment[3];
   mju_sub3(offset, pos, center);
   mju_mulMatTVec3(local, rot, offset);
-  mju_mulMatTVec3(localMoment, rot, moment);
-  mju_scl3(localMoment, localMoment, weight);
+
   if (!mj_fieldCylinder(field, qfrc ? grad : NULL, local, size[0], size[1],
                         m->site_finiteM+3*site)) {
     mjERROR("magnetic receiver lies on a magnetic material interface of site %d", site);
   }
+  if (sumB) {
+    mjtNum world[3];
+    mju_mulMatVec3(world, rot, field);
+    mju_addToScl3(sumB, world, weight);
+    return 0;
+  }
+  mju_mulMatTVec3(localMoment, rot, moment);
+  mju_scl3(localMoment, localMoment, weight);
   if (qfrc) {
     mjtNum force[3], torque[3], temp[3];
     mju_mulMatTVec3(temp, grad, localMoment);
@@ -104,9 +111,89 @@ static mjtNum coilCurrent(const mjModel* m, const mjData* d, int drive, int forc
   return current;
 }
 
+// Field or reciprocal wrench of one source sample acting on a soft-iron centre.
+static void ironSample(const mjModel* m, mjData* d, int i, int target,
+                       const mjtNum* pos, const mjtNum* moment, mjtNum scale,
+                       const mjtNum* induced, mjtNum* qfrc, mjtNum* sumB) {
+  int source = m->magpoint_site[i], body = m->site_bodyid[target];
+  const mjtNum* point = d->site_xpos+3*target;
+  if (scale == 0 || mju_isZero(moment+3*i, 3)) return;
+  if (!mju_isZero(m->site_finiteM+3*source, 3)) {
+    if (!i || m->magpoint_site[i-1] != source) {
+      cylinderSample(m, d, source, body, point, induced, scale, qfrc, sumB);
+    }
+    return;
+  }
+  mjtNum arm[3], n[3], field[3], grad[9];
+  mju_sub3(arm, point, pos+3*i);
+  mjtNum r = mju_norm3(arm);
+  if (!r) mjERROR("iron and point dipole centres coincide on sites %d and %d", target, source);
+  mju_scl3(n, arm, 1/r);
+  dipoleField(n, r, moment+3*i, field, qfrc ? grad : NULL);
+  if (sumB) {
+    mju_addToScl3(sumB, field, scale);
+  } else {
+    mjtNum force[3], torque[3], orbital[3];
+    mju_mulMatTVec3(force, grad, induced);
+    mju_scl3(force, force, scale);
+    mju_cross(torque, induced, field);
+    mju_scl3(torque, torque, scale);
+    mj_applyFT(m, d, force, torque, point, body, qfrc);
+    mju_cross(orbital, arm, force);
+    mju_addTo3(torque, orbital);
+    mju_scl3(torque, torque, -1);
+    mju_scl3(force, force, -1);
+    mj_applyFT(m, d, force, torque, pos+3*i, m->site_bodyid[source], qfrc);
+  }
+}
+
+static void inducedMoment(const mjModel* m, const mjData* d, int site,
+                          const mjtNum field[3], mjtNum moment[3]) {
+  const mjtNum* rot = d->site_xmat+9*site;
+  mjtNum local[3];
+  mju_mulMatTVec3(local, rot, field);
+  for (int k = 0; k < 3; k++) local[k] *= m->site_ironalpha[3*site+k];
+  mju_mulMatVec3(moment, rot, local);
+}
+
+// U = -B^T alpha B / 2 for an independent reversible inclusion. Split the
+// fixed-field energy from the current-dependent increment, including cross terms.
+static mjtNum ironInteraction(const mjModel* m, mjData* d, int site, int driven,
+                              const mjtNum* pos, const mjtNum* moment, mjtNum* qfrc) {
+  mjtNum fixed[3] = {0}, variable[3] = {0}, total[3], m0[3], mt[3], delta[3];
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int id = m->site_currentactuator[m->magpoint_site[i]];
+    if (id >= 0 && !driven) continue;
+    ironSample(m, d, i, site, pos, moment, coilCurrent(m, d, id, qfrc != NULL), NULL, NULL,
+               id >= 0 ? variable : fixed);
+  }
+  if (driven && mju_isZero(variable, 3) && !qfrc) return 0;
+  mju_add3(total, fixed, variable);
+  inducedMoment(m, d, site, fixed, m0);
+  inducedMoment(m, d, site, total, mt);
+  inducedMoment(m, d, site, variable, delta);
+  if (qfrc) {
+    for (int i = 0; i < m->nmagpoint; i++) {
+      int source = m->magpoint_site[i], id = m->site_currentactuator[source];
+      if ((id >= 0 && !driven) ||
+          m->body_weldid[m->site_bodyid[source]] == m->body_weldid[m->site_bodyid[site]]) continue;
+      const mjtNum* mu = id >= 0 ? mt : (driven ? delta : m0);
+      if (!mju_isZero(mu, 3)) {
+        ironSample(m, d, i, site, pos, moment, coilCurrent(m, d, id, 1), mu, qfrc, NULL);
+      }
+    }
+  }
+  return driven ? -mju_dot3(m0, variable)-0.5*mju_dot3(delta, variable) : -0.5*mju_dot3(m0, fixed);
+}
+
 // Evaluate each unordered pair once. Passing NULL requests potential energy only.
 mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int driven) {
   if (m->nmagpoint < 2) return 0;
+  if (driven) {
+    int i = 0;
+    while (i < m->nmagpoint && m->site_currentactuator[m->magpoint_site[i]] < 0) i++;
+    if (i == m->nmagpoint) return 0;
+  }
 
   mj_markStack(d);
   mjtNum* pos = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
@@ -120,12 +207,19 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int dri
 
   mjtNum energy = 0;
   for (int i = 0; i < m->nmagpoint; i++) {
+    int target = m->magpoint_site[i];
+    if (!mju_isZero(m->site_ironalpha+3*target, 3)) {
+      energy += ironInteraction(m, d, target, driven, pos, moment, qfrc);
+      continue;
+    }
     int a = m->site_bodyid[m->magpoint_site[i]];
     for (int j = i+1; j < m->nmagpoint; j++) {
+      if (!mju_isZero(m->site_ironalpha+3*m->magpoint_site[j], 3)) continue;
       int b = m->site_bodyid[m->magpoint_site[j]];
       if (m->body_weldid[a] == m->body_weldid[b]) continue;
 
       int si = m->magpoint_site[i], sj = m->magpoint_site[j];
+      if (mju_isZero(moment+3*i, 3) || mju_isZero(moment+3*j, 3)) continue;
       int fi = !mju_isZero(m->site_finiteM+3*si, 3);
       int fj = !mju_isZero(m->site_finiteM+3*sj, 3);
       if (fi || fj) {
@@ -139,15 +233,15 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int dri
         if (!current) continue;
         mjtNum weight = current * (fi && fj ? 0.5 : 1);
         if (fi && (i == 0 || m->magpoint_site[i-1] != si)) {
-          energy += cylinderSample(m, d, si, b, pos+3*j, moment+3*j, weight, qfrc);
+          energy += cylinderSample(m, d, si, b, pos+3*j, moment+3*j, weight, qfrc, NULL);
         }
         if (fj && m->magpoint_site[j-1] != sj) {
-          energy += cylinderSample(m, d, sj, a, pos+3*i, moment+3*i, weight, qfrc);
+          energy += cylinderSample(m, d, sj, a, pos+3*i, moment+3*i, weight, qfrc, NULL);
         }
         continue;
       }
 
-      if (driven || mju_isZero(moment+3*i, 3) || mju_isZero(moment+3*j, 3)) continue;
+      if (driven) continue;
       mjtNum n[3], field[3], grad[9];
       mju_sub3(n, pos+3*j, pos+3*i);
       mjtNum r = mju_norm3(n);

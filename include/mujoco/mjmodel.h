@@ -492,6 +492,7 @@ typedef struct mjModel_ {
   float*    geom_rgba;            // rgba when material is omitted            (ngeom x 4)
 
   // sites
+  mjtNum*   site_ironalpha;       // diagonal induced moment per tesla (nsite x 3)
   int*      site_currentactuator; // driving actuator or -1 (nsite x 1)
   mjtNum*   site_finiteM;         // site-local magnetisation of finite sources (nsite x 3)
   int*      magpoint_site;        // owning site                             (nmagpoint x 1)

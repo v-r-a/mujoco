@@ -139,6 +139,47 @@ TEST_F(PassiveTest, FiniteCylinderFieldAndAzimuthalDerivative) {
   }
 }
 
+TEST_F(PassiveTest, SoftIronCurrentAndEnergy) {
+  const char* xml = R"(
+    <mujoco><option gravity="0 0 0" integrator="implicit"/>
+      <worldbody><site name="winding" type="cylinder" size=".013 .011"/>
+        <body pos="0 0 -.016"><joint type="slide" axis="0 0 1"/>
+          <geom size=".004"/><site name="core" type="cylinder" size=".004 .006"/>
+        </body>
+      </worldbody><magnetism>
+        <solenoid name="coil" site="winding" turns="600"/>
+        <ferromagnet name="iron" site="core" relativepermeability="500"/>
+      </magnetism><actuator><current name="amps" solenoid="coil" ctrlrange="-2 2"/></actuator>
+    </mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  MjDataPtr d = MakeData(m);
+  const mjtNum step = sizeof(mjtNum) == 4 ? 1e-5 : 1e-7;
+  const mjtNum tol = sizeof(mjtNum) == 4 ? 2e-5 : 1e-9;
+  mjtNum unit_force = 0;
+  for (int current : {0, 1, -1, 2, 3}) {
+    d->ctrl[0] = current;
+    d->qpos[0] = 0;
+    mj_forward(m.get(), d.get());
+    mjtNum force = d->qfrc_actuator[0];
+    EXPECT_NEAR(d->qfrc_passive[0], 0, tol);
+    if (current == 1) {
+      EXPECT_GT(force, 0);
+      unit_force = force;
+    }
+    int amps = current > 2 ? 2 : current;
+    EXPECT_NEAR(force, amps*amps*unit_force, tol);
+    mjtNum energy[2];
+    for (int j = 0; j < 2; j++) {
+      d->qpos[0] = j ? step : -step;
+      mj_forward(m.get(), d.get());
+      mj_energyPos(m.get(), d.get());
+      energy[j] = d->energy[0];
+    }
+    EXPECT_NEAR(force, -(energy[1]-energy[0])/(2*step), tol);
+  }
+}
+
 TEST_F(PassiveTest, DisableFlags) {
   static constexpr char flex_xml[] = R"(
   <mujoco>

@@ -1952,9 +1952,15 @@ string mjXWriter::Write(char* error, size_t error_sz) {
     auto* site = static_cast<mjCSite*>(model->GetObject(mjOBJ_SITE, i));
     if (site->spec.magnetname->empty()) continue;
     if (!magnets) magnets = InsertEnd(root, "magnetism");
-    XMLElement* elem = InsertEnd(magnets, site->spec.coilturns ? "solenoid" : "permanent");
+    XMLElement* elem = InsertEnd(magnets, site->spec.softiron ? "ferromagnet" :
+                                            site->spec.coilturns ? "solenoid" : "permanent");
     WriteAttrTxt(elem, "name", *site->spec.magnetname);
     WriteAttrTxt(elem, "site", site->name);
+    if (site->spec.softiron) {
+      WriteAttr(elem, "susceptibility", 1, &site->spec.susceptibility);
+      if (site->spec.demagfactors[0] >= 0) WriteAttr(elem, "demagfactors", 3, site->spec.demagfactors);
+      continue;
+    }
     if (site->spec.coilturns) {
       elem->SetAttribute("turns", site->spec.coilturns);
       if (std::isfinite(site->spec.coilcurrent)) WriteAttr(elem, "current", 1, &site->spec.coilcurrent);

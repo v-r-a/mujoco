@@ -1165,9 +1165,10 @@
 
   <xs:complexType name="magnetism">
     <xs:annotation>
-      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): solenoid (*), permanent (*)</xs:documentation>
+      <xs:documentation>children, with cardinality the XSD cannot enforce (? at most one, ! exactly one, * any number, R recursive): ferromagnet (*), solenoid (*), permanent (*)</xs:documentation>
     </xs:annotation>
     <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="ferromagnet" type="ferromagnet"/>
       <xs:element name="solenoid" type="solenoid"/>
       <xs:element name="permanent" type="permanent"/>
       <xs:element name="include" type="include"/>
@@ -3924,6 +3925,26 @@
     <xs:attribute name="reftype" type="xs:string"/>
     <xs:attribute name="refname" type="xs:string"/>
     <xs:attribute name="user" type="doublelist"/>
+  </xs:complexType>
+
+  <xs:complexType name="ferromagnet">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="site" type="xs:string" use="required"/>
+    <xs:attribute name="susceptibility">
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="0"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="relativepermeability">
+      <xs:simpleType>
+        <xs:restriction base="xs:double">
+          <xs:minInclusive value="1"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="demagfactors" type="double3"/>
   </xs:complexType>
 
   <xs:complexType name="solenoid">

@@ -2158,8 +2158,17 @@ element sensor_plugin : mjsSensor (xml=plugin, output=opaque) {
 #---------------------- custom ---------------------------------------------------------------------
 
 element magnetism {
+  child ferromagnet *
   child solenoid *
   child permanent *
+}
+
+element ferromagnet {
+  name                 : id<ferromagnet> (required)
+  site                 : ref<site> (required)
+  susceptibility       : double (min=0, dim=1)
+  relativepermeability : double (min=1, dim=1)
+  demagfactors         : double[3] (dim=1)
 }
 
 element solenoid {

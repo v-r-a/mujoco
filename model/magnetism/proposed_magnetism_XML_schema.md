@@ -17,6 +17,15 @@ Set the scalar control in amperes. Alternatively specify a fixed `current` on th
 winding. The cylinder field uses equivalent magnetisation $M_z=NI/(2h)$.
 The ideal current drive has no electrical time constant or back-EMF.
 
+Passive iron uses `<ferromagnet name="core" site="core_site" relativepermeability="500"/>`.
+Choose either relative permeability or susceptibility. Each part samples the sum of the
+prescribed source fields at its site centre and responds with a reversible induced moment.
+For each local principal axis, $m_i=V\chi B_i/[\mu_0(1+N_i\chi)]$. The default factors
+are those of a uniform sphere or the central demagnetising field of a uniformly magnetised
+cylinder. Supply three `demagfactors` to override them. The energy is $-\mathbf m\cdot
+\mathbf B/2$. The approximation treats inclusions independently and omits mutual iron
+induction, saturation, hysteresis and eddy currents.
+
 ### Attribute types
 
 `string`, `int` and `real` denote scalar values. A number in parentheses specifies the length of an array. Brackets list the accepted keywords. A quoted value gives the internal default. An attribute marked **required** must be supplied. An attribute marked **optional** has no fixed internal default. Its description gives any inheritance, automatic selection or conditional requirement. [MuJoCo XML Reference](https://mujoco.readthedocs.io/en/stable/XMLreference.html#attribute-types)
