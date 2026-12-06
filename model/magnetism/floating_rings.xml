@@ -1,0 +1,92 @@
+<mujoco model="Floating magnetic rings on a guide">
+  <option integrator="implicit" timestep=".001"/>
+  <statistic center="0 0 .065" extent=".17"/>
+  <visual><global azimuth="115" elevation="-12"/></visual>
+  <default>
+    <geom friction=".16 .0001 .00001" solref=".003 1"/>
+    <default class="ring">
+      <geom type="mesh" mesh="ring_surface" contype="0" conaffinity="0" mass="0"/>
+    </default>
+    <default class="sector">
+      <geom type="mesh" mesh="annular_sector" group="3" rgba="0 0 0 0" mass="0"/>
+    </default>
+    <default class="array_site">
+      <site type="cylinder" size="0.022360679775 .003" rgba="0 0 0 0"/>
+    </default>
+  </default>
+  <asset>
+    <!-- 20 mm outer radius, 10 mm bore radius, 6 mm total thickness. -->
+    <mesh name="ring_surface" builtin="supertorus" params="48 .333333333333 .25 1"
+          scale=".015 .015 .009"/>
+    <!-- A convex wedge subtending 22.5 degrees. Sixteen copies leave an open bore. -->
+    <mesh name="annular_sector" vertex="
+                 0.0098078528 -0.0019509032 -0.0030000000   0.0196157056 -0.0039018064 -0.0030000000
+                 0.0098078528 0.0019509032 -0.0030000000   0.0196157056 0.0039018064 -0.0030000000
+                 0.0098078528 -0.0019509032 0.0030000000   0.0196157056 -0.0039018064 0.0030000000
+                 0.0098078528 0.0019509032 0.0030000000   0.0196157056 0.0039018064 0.0030000000"/>
+    <material name="red" rgba=".70 .13 .09 1" specular=".4"/>
+    <material name="blue" rgba=".10 .32 .63 1" specular=".4"/>
+  </asset>
+ 
+  <worldbody>
+    <light pos="-.14 -.2 .3" dir=".4 .6 -1"/>
+    <geom name="floor" type="plane" size=".25 .25 .01" rgba=".25 .28 .32 1"/>
+    <geom name="base" type="cylinder" pos="0 0 .005" size=".040 .005" rgba=".32 .24 .18 1"/>
+    <geom name="stick" type="cylinder" fromto="0 0 .010 0 0 .155" size=".0095" rgba=".85 .64 .36 1"/>
+    <body name="ring_0" pos="0 0 0.013000000000">
+      <geom class="ring" material="red"/>
+      <replicate count="16" euler="0 0 22.5">
+        <geom name="sector_0_" class="sector"/>
+      </replicate>
+      <site name="array_0" class="array_site"/>
+    </body>
+    <body name="ring_1" pos="0 0 0.034668761964">
+      <freejoint name="free_1" align="false"/>
+      <inertial pos="0 0 0" mass=".028" diaginertia=".000003584 .000003584 .000007"/>
+      <geom class="ring" material="blue"/>
+      <replicate count="16" euler="0 0 22.5">
+        <geom name="sector_1_" class="sector"/>
+      </replicate>
+      <site name="array_1" class="array_site"/>
+    </body>
+    <body name="ring_2" pos="0 0 0.058276718868">
+      <freejoint name="free_2" align="false"/>
+      <inertial pos="0 0 0" mass=".028" diaginertia=".000003584 .000003584 .000007"/>
+      <geom class="ring" material="red"/>
+      <replicate count="16" euler="0 0 22.5">
+        <geom name="sector_2_" class="sector"/>
+      </replicate>
+      <site name="array_2" class="array_site"/>
+    </body>
+    <body name="ring_3" pos="0 0 0.090228099662">
+      <freejoint name="free_3" align="false"/>
+      <inertial pos="0 0 0" mass=".028" diaginertia=".000003584 .000003584 .000007"/>
+      <geom class="ring" material="blue"/>
+      <replicate count="16" euler="0 0 22.5">
+        <geom name="sector_3_" class="sector"/>
+      </replicate>
+      <site name="array_3" class="array_site"/>
+    </body>
+  </worldbody>
+  
+  <!-- The compiler samples each cylinder at Rsite/sqrt(2). For the annulus,
+       Rsite^2 = Ro^2 + Ri^2 matches its mean squared radius. Scaling M by
+       (Ro^2 - Ri^2)/Rsite^2 preserves its total moment (material M = 260 kA/m). -->
+  <magnetism>
+    <permanent name="magnet_0" site="array_0" fieldmodel="dipolearray"
+               axialpoints="2" ringpoints="6" magnetization="0 0 156000"/>
+    <permanent name="magnet_1" site="array_1" fieldmodel="dipolearray"
+               axialpoints="2" ringpoints="6" magnetization="0 0 -156000"/>
+    <permanent name="magnet_2" site="array_2" fieldmodel="dipolearray"
+               axialpoints="2" ringpoints="6" magnetization="0 0 156000"/>
+    <permanent name="magnet_3" site="array_3" fieldmodel="dipolearray"
+               axialpoints="2" ringpoints="6" magnetization="0 0 -156000"/>
+  </magnetism>
+  <keyframe>
+    <key name="hover"/>
+    <!-- Lift the top ring 5 mm and displace it sideways 0.2 mm. -->
+    <key name="release" qpos="0 0 0.034668761964 1 0 0 0
+                              0 0 0.058276718868 1 0 0 0
+                              .0002 0 0.095228099662 1 0 0 0"/>
+  </keyframe>
+</mujoco>

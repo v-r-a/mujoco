@@ -1,23 +1,28 @@
 <mujoco model="compass_grid">
-  <option integrator="implicit" timestep="0.0005" />
+  <option integrator="implicitfast" timestep="0.002" />
   <size memory="1G" />
+
   <visual>
     <global offwidth="2560" offheight="1440" />
   </visual>
+
   <asset>
     <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072" />
     <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" markrgb="0.8 0.8 0.8" width="300" height="300" />
     <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2" />
   </asset>
+
   <default>
     <joint type="hinge" damping="1e-7" />
   </default>
+
   <worldbody>
     <geom name="floor" type="plane" size="0 0 0.05" material="groundplane" />
     <light pos="0 0 1" dir="0 0 -1" type="directional" />
     <camera name="close_up" pos="-0.171 -0.366 0.415" xyaxes="0.862 -0.508 0.000 0.248 0.421 0.872" />
-    <replicate count="6" offset="0 0.04 0">
-      <replicate count="6" offset="0.04 0 0">
+    
+    <replicate count="10" offset="0 0.04 0">
+      <replicate count="10" offset="0.04 0 0">
         <body name="needle" pos="0 0 0.1">
           <joint axis="0 0 1" />
           <geom name="c1" pos="0.0025 0. 0." euler="0 90 0" size="0.001 0.0025" type="cylinder" density="7700" rgba="1 0 0 0.8" />
@@ -26,49 +31,28 @@
         </body>
       </replicate>
     </replicate>
-    <body name="big_magnet" pos="0.1 0.1 0.1">
-      <geom name="c1" pos="0.005 0. 0." euler="0 90 0" size="0.005 0.005" type="cylinder" density="7700" rgba="0 0 1 0.8" />
-      <geom name="c2" pos="-0.005 0. 0." euler="0 90 0" size="0.005 0.005" type="cylinder" density="7700" rgba="1 0 0 0.8" />
-      <site name="large_core" type="cylinder" size="0.005 0.01" euler="0 90 0" rgba="1 1 1 1" />
+
+    <body name="big_magnet" pos="0.2 0.2 0.12">
+      <geom name="c1" pos="0.01 0. 0." euler="0 90 0" size="0.005 0.01" type="cylinder" density="7700" rgba="0 0 1 0.8" />
+      <geom name="c2" pos="-0.01 0. 0." euler="0 90 0" size="0.005 0.01" type="cylinder" density="7700" rgba="1 0 0 0.8" />
+      <site name="large_core" type="cylinder" size="0.005 0.02" euler="0 90 0" rgba="1 1 1 1" />
     </body>
+
   </worldbody>
+
+  <!-- <magnetism>
+    <permanent name="needle_magnet" site="mag" magnetization="0 0 95000" fieldmodel="dipole" />
+    <permanent name="mag" site="large_core" magnetization="0 0 -480000" fieldmodel="dipole" />
+  </magnetism> -->
+
+  <!-- <magnetism>
+    <permanent name="needle_magnet" site="mag" magnetization="0 0 95000" fieldmodel="dipolearray" />
+    <permanent name="mag" site="large_core" magnetization="0 0 -480000" fieldmodel="dipolearray" />
+  </magnetism> -->
+
   <magnetism>
-    <permanent name="mag00" site="mag00" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag01" site="mag01" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag02" site="mag02" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag03" site="mag03" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag04" site="mag04" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag05" site="mag05" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag10" site="mag10" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag11" site="mag11" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag12" site="mag12" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag13" site="mag13" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag14" site="mag14" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag15" site="mag15" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag20" site="mag20" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag21" site="mag21" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag22" site="mag22" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag23" site="mag23" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag24" site="mag24" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag25" site="mag25" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag30" site="mag30" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag31" site="mag31" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag32" site="mag32" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag33" site="mag33" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag34" site="mag34" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag35" site="mag35" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag40" site="mag40" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag41" site="mag41" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag42" site="mag42" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag43" site="mag43" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag44" site="mag44" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag45" site="mag45" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag50" site="mag50" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag51" site="mag51" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag52" site="mag52" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag53" site="mag53" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag54" site="mag54" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag55" site="mag55" magnetization="0 0 954929.658551372" fieldmodel="dipole" />
-    <permanent name="mag" site="large_core" magnetization="0 0 -477464.829275686" fieldmodel="dipole" />
+    <permanent name="needle_magnet" site="mag" magnetization="0 0 95000" fieldmodel="dipole" />
+    <permanent name="mag" site="large_core" magnetization="0 0 -480000" fieldmodel="finite" />
   </magnetism>
+
 </mujoco>

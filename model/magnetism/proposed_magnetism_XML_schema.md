@@ -9,7 +9,7 @@ This implementation targets MuJoCo 4.1.0, branch `magnetism_trial_1`. The site d
 - `mujoco/magnetism` (optional)
   - `permanent` (repeatable): `name`, `site`, `magnetization`, `fieldmodel`, `axialpoints`, `ringpoints`
 
-The material, winding, current-drive and derivative options in the future proposal below describe later work.
+The material, winding, current-drive and spatial-gradient options in the future proposal below describe later work.
 
 A thin winding uses `<solenoid name="coil" site="winding" turns="100"/>` and
 `<actuator><current name="amps" solenoid="coil" ctrlrange="-1 1"/></actuator>`.
@@ -91,7 +91,7 @@ Open these XMLs in the branch build of `simulate`. All four use the implicit int
 | --- | --- |
 | `solenoid_bell.xml` | Set `coil_amps` to 2 A to strike the gong, then set it to zero to release. Repeat the current pulse for successive strikes. |
 | `magnet_iron.xml` | An obliquely magnetised finite cylinder attracts a guided iron bead from rest. |
-| `fridge_iron_latch.xml` | Select the `ajar` keyframe. The door magnets attract the two passive iron inserts in the cabinet and pull the door closed. |
+| `fridge_door_one_side_magnets.xml` | Select the `ajar` keyframe. The door magnets attract the two passive iron inserts in the cabinet and pull the door closed. |
 | `captive_solenoid.xml` | Vary `coil_amps` and observe the bounded stroke and spring return. Reversing current gives the same attraction. |
 
 ## Example model
@@ -157,21 +157,20 @@ Extract the source archive and enter its `mujoco` directory. The checkout includ
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DMUJOCO_BUILD_TESTS=OFF \
   -DMUJOCO_BUILD_EXAMPLES=OFF -DMUJOCO_SIMULATE_USE_SYSTEM_GLFW=ON
 cmake --build build --target simulate -j4
-./build/bin/simulate model/magnetism/off_axis_spin.xml
 ```
 
 The eight migrated scenes retain their archived implicit or RK4 settings. The collision example starts from its archived `scn2` keyframe positions to avoid the coincident centres in its original default pose. Both spin checks use `implicit`, zero gravity, free bodies, a 100 µs timestep, and initially separated geometries.
 
-- `coaxial_spin.xml`: two coaxial arrays repel. Both bodies should translate along the axis with negligible spin.
+- `coaxial_repulsion.xml`: two coaxial arrays repel. Both bodies should translate along the axis with negligible spin.
 - `off_axis_spin.xml`: a tilted dipole and a cylindrical array develop spin and orbital angular momentum. Check the sum about the common centre of mass.
 
 For an axial force reference, consider the 7.8 × 19.8 mm magnetic cylinder in the off-axis scene with a point receiver moved to its axis. The two-slice, three-point ring array underestimates force magnitude by 0.072% at 80 mm centre distance, 3.16% at 30 mm, and 26.6% at 15 mm, relative to the analytical axial finite-cylinder result. These are configuration-specific errors. The analytical field serves as an external validation reference.
 
 ## Future proposal
 
-### Derivative options for magnetism
+### Spatial gradient options for magnetism
 
-This optional child of `mujoco` groups the magnetic sources. Each child element can appear multiple times. The attributes below establish derivative settings for the group. A source can override each setting independently. When a method is omitted at both levels, the evaluator uses an analytical derivative if the field and its excitation support it, otherwise it uses finite differences. An explicit analytical request requires support from the source.
+This optional child of `mujoco` groups the magnetic sources. Each child element can appear multiple times. The attributes below establish spatial gradient settings for the group. A source can override each setting independently. When a method is omitted at both levels, the evaluator uses an analytical gradient if the source field supports it, otherwise it uses finite differences. An explicit analytical request requires support from the source.
 
 **gradient**: [analytical, finite_difference], optional
 
@@ -180,16 +179,6 @@ Method used to compute the spatial field Jacobian $G_{ij}=\partial B_i/\partial 
 **gradientstep**: real, optional
 
 Positive spatial offset in m for each side of a centred finite-difference stencil. If omitted at both levels, the evaluator chooses a step appropriate to the spatial scale. This attribute applies when the effective gradient method is `finite_difference`. A stencil crossing a discontinuity cannot yield a local derivative there.
-
-**timederivative**: [analytical, finite_difference], optional
-
-Method used to compute $\partial\mathbf B/\partial t$ in T/s at a fixed world position, expressed in world axes. Changes in source pose, current and magnetisation contribute. The rate is evaluated when requested. Magnetostatic force and torque require only the field and its spatial gradient.
-
-For a temporal finite difference, evaluate the source’s current and previous **accepted** state at the **same world position**, then divide by elapsed simulation time. Repeated evaluations within a step must not advance the history. After initialisation or reset, the first numerical rate is unavailable until a second time sample exists.
-
-A moving receiver samples a different quantity. If its sample velocity is $\mathbf v$, the rate along the sample in world components is $\partial_t\mathbf B+G\mathbf v$. A sensor reporting the derivative of **its own local components** must also account for its rotating axes. For a receiver rotating with angular velocity $\boldsymbol\omega$, subtract $\boldsymbol\omega\times\mathbf B$ before rotating the result into local coordinates. This distinction matters for a moving conductor in a stationary field. A field-rate method alone does not specify an eddy-current force law.
-
-An ideal current step has no classical time derivative at the jump.
 
 #### magnetism/ferromagnet
 
@@ -223,13 +212,9 @@ Overrides [magnetism/gradient](#magnetism) for this source. If omitted, the pare
 
 Overrides [magnetism/gradientstep](#magnetism) for this source. If omitted, the parent setting applies.
 
-**timederivative**: [analytical, finite_difference], optional
-
-Overrides [magnetism/timederivative](#magnetism) for this source. If omitted, the parent setting applies.
-
 For this lumped model, the apparent susceptibility along axis $i$ is $\chi/(1+N_i\chi)$. Apply this self-field correction once. A solver resolving the internal demagnetising field directly should reject a simultaneous lumped override. For a finite cylinder the internal field varies across the sample, so a single effective tensor represents an average. [Chen, Brug and Goldfarb, *Demagnetizing Factors for Cylinders*](https://tsapps.nist.gov/publication/get_pdf.cfm?pub_id=905398)
 
-The example value `500` is illustrative. The solver determines the iron’s magnetisation as the configuration and coil current change. This first material law assumes zero remanence. Saturation, hysteresis and irreversible demagnetisation of permanent magnets would require additional material data.
+The example value `500` corresponds to ferrite steels. The solver determines the iron’s magnetisation as the configuration and coil current change. This first material law assumes zero remanence. Saturation, hysteresis and irreversible demagnetisation of permanent magnets would require additional material data.
 
 #### magnetism/solenoid
 
@@ -259,10 +244,6 @@ Overrides [magnetism/gradient](#magnetism) for this source. If omitted, the pare
 
 Overrides [magnetism/gradientstep](#magnetism) for this source. If omitted, the parent setting applies.
 
-**timederivative**: [analytical, finite_difference], optional
-
-Overrides [magnetism/timederivative](#magnetism) for this source. If omitted, the parent setting applies.
-
 For a fixed 100 ampere-turn excitation, the complete magnetic declaration is `<solenoid name="coil" site="winding_site" turns="200" current="0.5"/>`. An air-core winding needs only the solenoid declaration. An iron core or a movable plunger has its own `<ferromagnet>` and site.
 
 ### actuator
@@ -287,7 +268,7 @@ For a proposed 200-turn winding, setting `ctrl[coil_drive_id] = 0.5` commands 0.
 
 ## Design notes
 
-### Comparison with jplayan’s magnetic plugin
+### Notes on jplayan’s magnetic plugin
 
 The following plugin settings apply to induced magnets, sensor sites and wrench visualisation. [Plugin source](https://raw.githubusercontent.com/jplayan/mujoco/feature/magnetic-plugin/plugin/magnet/magnet.cc) · [PR examples and README at revision `1676c82`](https://github.com/google-deepmind/mujoco/pull/2916/files)
 
@@ -301,11 +282,11 @@ The following plugin settings apply to induced magnets, sensor sites and wrench 
 
 The plugin reports magnetometer readings in site axes. A native design could extend the existing MJCF magnetometer to sample the combined field, which would allow direct comparison with Hall-probe measurements. [Plugin source](https://raw.githubusercontent.com/jplayan/mujoco/feature/magnetic-plugin/plugin/magnet/magnet.cc) · [MuJoCo magnetometer](https://mujoco.readthedocs.io/en/stable/XMLreference.html#sensor-magnetometer)
 
-### Refinement decisions still open
+### Other notes
 
-- **Radial resolution.** Additional concentric rings would refine volume sampling at close separations. The trial uses one ring per slice.
+- **Stable simulation of free magnets**: Stable dynamic interaction (collision) of free magnets is hard to model regardless of the type of field we choose. This is because the magnetic field is quite strong and there is no mechanism for energy dissipation. Hence, modelling of Eddy currents is needed.
 
-- **Conducting materials.** A future eddy-current model would need electrical `conductivity` in S/m and a specified response law for the conductor geometry. A time derivative by itself does not determine induced current, dissipation or skin depth.
+A future eddy-current model would need electrical `conductivity` in S/m and a specified response law for the conductor geometry. Read the Durhuus et al. 2026 Eddy current paper from J MMM.
 
 ## References
 

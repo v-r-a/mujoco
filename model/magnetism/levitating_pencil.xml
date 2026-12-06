@@ -1,0 +1,84 @@
+<mujoco model="Levitating pencil">
+  <!-- x is the pencil axis. Four stationary magnets support two pencil collars.
+       The end walls have 1 mm clearance at each rounded tip at the hover pose.
+       The shaft is free in all six degrees of freedom. -->
+  <option integrator="implicit" timestep=".00025" gravity="0 0 -9.81"/>
+  <statistic center="0 0 .025" extent=".22"/>
+  <visual><global azimuth="125" elevation="-14"/></visual>
+  <default>
+    <geom solref=".002 1" friction=".02 .0001 .00001"/>
+    <default class="ring">
+      <geom type="mesh" mesh="washer" euler="0 90 0" mass=".0045"/>
+    </default>
+    <default class="field">
+      <site type="cylinder" size=".008 .002" euler="0 90 0" rgba="0 0 0 0"/>
+    </default>
+  </default>
+  <asset>
+    <!-- Rounded rectangular ring section, inner/outer radii 4/8 mm. -->
+    <mesh name="washer" builtin="supertorus" params="32 .33 .35 1" scale=".006 .006 .006"/>
+    <material name="base_magnet" rgba=".18 .25 .34 1" specular=".7"/>
+    <material name="pencil_magnet" rgba=".54 .58 .65 1" specular=".8"/>
+  </asset>
+  <worldbody>
+    <light pos="-.12 -.18 .27" dir=".3 .5 -1"/>
+    <geom name="plinth" type="box" pos="0 0 .003" size=".090 .032 .003" rgba=".49 .30 .17 1"/>
+    <geom name="left_wall" type="box" condim="1" priority="1" pos="-.083 0 .031" size=".002 .031 .025" rgba=".32 .52 .65 .42"/>
+    <geom name="right_wall" type="box" condim="1" priority="1" pos=".083 0 .031" size=".002 .031 .025" rgba=".32 .52 .65 .42"/>
+    <geom name="left_near" class="ring" pos="-0.035 -0.015 .014" material="base_magnet"/>
+    <site name="left_near" class="field" pos="-0.035 -0.015 .014"/>
+    <geom name="left_far" class="ring" pos="-0.035 0.015 .014" material="base_magnet"/>
+    <site name="left_far" class="field" pos="-0.035 0.015 .014"/>
+    <geom name="right_near" class="ring" pos="0.035 -0.015 .014" material="base_magnet"/>
+    <site name="right_near" class="field" pos="0.035 -0.015 .014"/>
+    <geom name="right_far" class="ring" pos="0.035 0.015 .014" material="base_magnet"/>
+    <site name="right_far" class="field" pos="0.035 0.015 .014"/>
+
+    <body name="pencil" pos="0 0 0.034486543127">
+      <freejoint name="pencil_free" align="false"/>
+      <geom name="shaft" type="capsule" fromto="-.076 0 0 .076 0 0" size=".004"
+            mass=".006" rgba=".95 .62 .10 1"/>
+      <geom name="collar_left" class="ring" pos="-0.035 0 0" material="pencil_magnet"/>
+      <site name="collar_left" class="field" pos="-0.035 0 0"/>
+      <geom name="collar_right" class="ring" pos="0.035 0 0" material="pencil_magnet"/>
+      <site name="collar_right" class="field" pos="0.035 0 0"/>
+    </body>
+  </worldbody>
+
+  <!-- Each ring is a point dipole. A 420 kA/m annulus occupies 75% of
+       its cylindrical site's volume, hence 315 kA/m in the declaration.
+       All local z axes (and moments) point along world +x at the hover pose. -->
+  <magnetism>
+    <permanent name="left_near" site="left_near" magnetization="0 0 315000" fieldmodel="dipole"/>
+    <permanent name="left_far" site="left_far" magnetization="0 0 315000" fieldmodel="dipole"/>
+    <permanent name="right_near" site="right_near" magnetization="0 0 315000" fieldmodel="dipole"/>
+    <permanent name="right_far" site="right_far" magnetization="0 0 315000" fieldmodel="dipole"/>
+    <permanent name="collar_left" site="collar_left" magnetization="0 0 315000" fieldmodel="dipole"/>
+    <permanent name="collar_right" site="collar_right" magnetization="0 0 315000" fieldmodel="dipole"/>
+  </magnetism>
+
+  <!-- <magnetism>
+    <permanent name="left_near" site="left_near" magnetization="0 0 315000" fieldmodel="dipolearray"/>
+    <permanent name="left_far" site="left_far" magnetization="0 0 315000" fieldmodel="dipolearray"/>
+    <permanent name="right_near" site="right_near" magnetization="0 0 315000" fieldmodel="dipolearray"/>
+    <permanent name="right_far" site="right_far" magnetization="0 0 315000" fieldmodel="dipolearray"/>
+    <permanent name="collar_left" site="collar_left" magnetization="0 0 315000" fieldmodel="dipolearray"/>
+    <permanent name="collar_right" site="collar_right" magnetization="0 0 315000" fieldmodel="dipolearray"/>
+  </magnetism> -->
+
+  <!-- <magnetism>
+    <permanent name="left_near" site="left_near" magnetization="0 0 315000" fieldmodel="finite"/>
+    <permanent name="left_far" site="left_far" magnetization="0 0 315000" fieldmodel="finite"/>
+    <permanent name="right_near" site="right_near" magnetization="0 0 315000" fieldmodel="finite"/>
+    <permanent name="right_far" site="right_far" magnetization="0 0 315000" fieldmodel="finite"/>
+    <permanent name="collar_left" site="collar_left" magnetization="0 0 315000" fieldmodel="finite"/>
+    <permanent name="collar_right" site="collar_right" magnetization="0 0 315000" fieldmodel="finite"/>
+  </magnetism> -->
+  
+  <keyframe>
+    <!-- Free joint: world x y z, then quaternion w x y z. Velocities are zero. -->
+    <key name="hover" qpos="0 0 0.034486543127 1 0 0 0"/>
+    <key name="release" qpos=".0003 .0006 0.035986543127 1 0 0 0"/>
+  </keyframe>
+
+</mujoco>

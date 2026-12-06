@@ -1,12 +1,7 @@
 <mujoco model="Captive linear solenoid">
   <!-- In simulate, select the energised keyframe or vary coil_amps in Control.
        Removing current lets the spring return the guided core. Both polarities attract. -->
-  <option integrator="implicit" timestep=".0002" gravity="0 0 0"/>
-  
-  <default>
-    <geom solref=".001 1" solimp=".95 .99 .0001"/>
-    <joint solreflimit=".001 1" solimplimit=".95 .99 .0001"/>
-  </default>
+  <option integrator="implicitfast" timestep=".002" gravity="0 0 0"/>
   
   <statistic center="0 0 .041" extent=".085"/>
 
@@ -20,13 +15,14 @@
     </replicate> -->
     <geom name="upper_stop" type="cylinder" pos="0 0 .054" size=".009 .002" rgba=".24 .3 .36 1"/>
     <geom name="lower_stop" type="cylinder" pos="0 0 .014" size=".009 .002" rgba=".24 .3 .36 1"/>
+   
     <body name="plunger" pos="0 0 .024">
       <joint name="stroke" type="slide" axis="0 0 1" limited="true" range="0 .016"
              stiffness="2" damping=".045"/>
       <geom type="cylinder" size=".004 .006" density="7800" rgba=".36 .40 .45 1"/>
       <site name="core" type="cylinder" size=".004 .006" rgba="0 0 0 0"/>
-
     </body>
+
   </worldbody>
 
   <magnetism>

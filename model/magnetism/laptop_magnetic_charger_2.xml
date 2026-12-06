@@ -1,0 +1,96 @@
+<mujoco model="Laptop magnetic charging connector">
+  <compiler angle="degree"/>
+  
+  <option integrator="implicit" timestep="0.001"/>
+  <statistic center="-.064 .024 .065" extent=".44" meansize=".012"/>
+  <visual>
+    <global azimuth="48" elevation="-24"/>
+    <map znear=".002" stiffness="1600"/>
+  </visual>
+  <default>
+    <geom friction=".65 .002 .0001" solref=".0015 1" solimp=".95 .99 .0002"/>
+    <default class="disc">
+      <geom type="cylinder" size=".0012 .0003" euler="0 90 0" density="7400"
+            rgba=".68 .71 .75 1" contype="0" conaffinity="0"/>
+      <site type="cylinder" size=".0012 .0003" euler="0 90 0" rgba="0 0 0 0"/>
+    </default>
+  </default>
+  <asset>
+    <material name="aluminium" rgba=".52 .56 .60 1" specular=".52" shininess=".55"/>
+    <material name="lid_finish" rgba=".20 .23 .27 1" specular=".4" shininess=".4"/>
+    <material name="insulator" rgba=".15 .17 .19 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="-.35 -.5 .8" dir=".35 .5 -.8" type="directional"/>
+    <geom name="desk" type="plane" size=".6 .4 .01" rgba=".24 .29 .31 1"/>
+    <!-- <geom name="wall" type="box" pos="-.33 .06 .06" size=".007 .15 .06" rgba=".62 .64 .66 1"/> -->
+    <!-- <geom name="wall_outlet" type="box" pos="-.317 .091 .022" size=".006 .015 .019" material="insulator"/> -->
+
+    <!-- The base and lid move as one laptop with a 100-degree opening angle. -->
+    <body name="laptop">
+      <freejoint name="laptop_free"/>
+      <geom name="base" type="box" pos="0 0 .0085" size=".15 .105 .0085" mass="1.55" material="aluminium"/>
+      <body name="lid" pos="0 .102 .020" euler="-100 0 0">
+        <geom name="display_lid" type="box" pos="0 -.099 0" size=".15 .099 .0025" mass=".45" material="lid_finish"/>
+      </body>
+
+      <!-- Two insulating stops touch the plug shoulders. The metal discs
+           project from each housing, with 1.3 mm between opposing faces. -->
+      <geom name="stop_a" type="box" pos="-.15125 .0151 .009" size=".00125 .0009 .0034" material="insulator"/>
+      <geom name="stop_b" type="box" pos="-.15125 .0349 .009" size=".00125 .0009 .0034" material="insulator"/>
+      <geom name="port_disc1" class="disc" pos="-0.1503 0.0175 0.009"/>
+      <site name="port_core1" class="disc" pos="-0.1503 0.0175 0.009"/>
+      <geom name="port_disc2" class="disc" pos="-0.1503 0.0225 0.009"/>
+      <site name="port_core2" class="disc" pos="-0.1503 0.0225 0.009"/>
+      <geom name="port_disc3" class="disc" pos="-0.1503 0.0275 0.009"/>
+      <site name="port_core3" class="disc" pos="-0.1503 0.0275 0.009"/>
+      <geom name="port_disc4" class="disc" pos="-0.1503 0.0325 0.009"/>
+      <site name="port_core4" class="disc" pos="-0.1503 0.0325 0.009"/>
+    </body>
+
+    <site name="wall_cord_exit" pos="-.311 .091 .015" size=".001" rgba="0 0 0 0"/>
+
+    <body name="charger" pos="-.1665 .025 .009">
+      <freejoint name="plug_free"/>
+      <site name="plug_cord_exit" pos="0 0 0" size=".001" rgba="0 0 0 0"/>
+      <geom name="plug_shell" type="box" pos=".007 0 0" size=".007 .0115 .0034" mass=".006" rgba=".88 .88 .86 1"/>
+      <geom name="plug_disc1" class="disc" pos="0.0143 -0.0075 0"/>
+      <site name="plug_core1" class="disc" pos="0.0143 -0.0075 0"/>
+      <geom name="plug_disc2" class="disc" pos="0.0143 -0.0025 0"/>
+      <site name="plug_core2" class="disc" pos="0.0143 -0.0025 0"/>
+      <geom name="plug_disc3" class="disc" pos="0.0143 0.0025 0"/>
+      <site name="plug_core3" class="disc" pos="0.0143 0.0025 0"/>
+      <geom name="plug_disc4" class="disc" pos="0.0143 0.0075 0"/>
+      <site name="plug_core4" class="disc" pos="0.0143 0.0075 0"/>
+    </body>
+  </worldbody>
+
+  <!-- A massless cord goes taut at 230 mm. Its initial span is 159 mm. -->
+  <!-- <tendon>
+    <spatial name="charger_cord" limited="true" range="0 .23" solreflimit=".002 1"
+             width=".0014" rgba=".78 .79 .80 1">
+      <site site="wall_cord_exit"/>
+      <site site="plug_cord_exit"/>
+    </spatial>
+  </tendon> -->
+
+  <!-- Each opposing pair has parallel moments. Adjacent pairs alternate polarity. -->
+  <magnetism>
+    <permanent name="port_mag1" site="port_core1" magnetization="0 0 950000" fieldmodel="finite" />
+    <permanent name="port_mag2" site="port_core2" magnetization="0 0 950000" fieldmodel="finite" />
+    <permanent name="port_mag3" site="port_core3" magnetization="0 0 950000" fieldmodel="finite" />
+    <permanent name="port_mag4" site="port_core4" magnetization="0 0 950000" fieldmodel="finite" />
+    
+    <permanent name="plug_mag1" site="plug_core1" magnetization="0 0 950000" fieldmodel="finite" />
+    <permanent name="plug_mag2" site="plug_core2" magnetization="0 0 950000" fieldmodel="finite" />
+    <permanent name="plug_mag3" site="plug_core3" magnetization="0 0 950000" fieldmodel="finite" />
+    <permanent name="plug_mag4" site="plug_core4" magnetization="0 0 950000" fieldmodel="finite" />
+  </magnetism>
+
+  <keyframe>
+  <key name="closeby"
+  qpos="3.07896e-07 -2.71693e-07 -1.74032e-07 1 -2.11638e-07 -9.56409e-10 5.35247e-07 -0.166415 0.024907 0.00325508 0.989299 -1.19553e-09 -0.145905 7.77105e-07"
+  />
+  </keyframe>
+</mujoco>
