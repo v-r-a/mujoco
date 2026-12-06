@@ -951,6 +951,11 @@ static mjtSleepState mj_sensorSleepState(const mjModel* m, const mjData* d, int 
     }
     break;
 
+  // A remote magnet or a changing coil current can affect a sleeping probe.
+  case mjSENS_MAGNETOMETER:
+    if (m->nmagpoint) return mjS_AWAKE;
+    break;
+
   // rangefinder output does not depend on sleep state: always awake
   case mjSENS_RANGEFINDER:
     return mjS_AWAKE;

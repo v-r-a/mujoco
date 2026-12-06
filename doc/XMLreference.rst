@@ -394,8 +394,8 @@ adjust it properly through the XML.
 .. _option-magnetic:
 
 :at:`magnetic`: :at-val:`real(3), "0 -0.5 0"`
-   Global magnetic flux. This vector is used by magnetometer sensors, which are defined as sites and return the magnetic
-   flux at the site position expressed in the site frame.
+   Uniform background magnetic flux density in world coordinates. Magnetometers add this vector to the field produced
+   by the magnetic sources in the model. Set it to zero to measure the sources alone.
 
 .. _option-density:
 
@@ -7721,8 +7721,11 @@ The presence of this sensor in a model triggers a call to :ref:`mj_rnePostConstr
 :el-prefix:`sensor/` |-| **magnetometer** |*|
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-This element creates a magnetometer. It measures the magnetic flux at the sensor site position, expressed in the sensor
-site frame. The output is a 3D vector.
+This sensor measures magnetic flux density at the site origin. The three components are in tesla along the local site
+axes. The reading sums the :ref:`background field<option-magnetic>` and contributions from permanent magnets, solenoids
+and induced iron dipoles, including sources attached to the same body. The position-stage sample uses the ideal coil
+current at sampling time, before the control callback. A nonzero point dipole has an undefined field at its own
+position. For a finite cylinder, place the sensor away from surfaces where the field is discontinuous.
 
 .. _sensor-magnetometer-name:
 

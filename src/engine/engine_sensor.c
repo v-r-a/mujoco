@@ -725,7 +725,8 @@ static void mj_computeSensorPos(const mjModel* m, mjData* d, int i, mjtNum* sens
   // process according to type
   switch (type) {
   case mjSENS_MAGNETOMETER:                           // magnetometer
-    mju_mulMatTVec(sensordata, d->site_xmat+9*objid, m->opt.magnetic, 3, 3);
+    mj_magneticFieldAtSite(m, d, objid, rvec);
+    mju_mulMatTVec3(sensordata, d->site_xmat+9*objid, rvec);
     break;
 
   case mjSENS_CAMPROJECTION:                          // camera projection

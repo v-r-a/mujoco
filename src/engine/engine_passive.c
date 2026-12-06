@@ -57,6 +57,20 @@ static void dipoleField(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
   }
 }
 
+// Evaluate a point source at a receiver site in world coordinates.
+static void pointFieldAtSite(const mjData* d, int source, int target,
+                             const mjtNum pos[3], const mjtNum moment[3],
+                             mjtNum arm[3], mjtNum field[3], mjtNum* grad) {
+  mjtNum n[3];
+  mju_sub3(arm, d->site_xpos+3*target, pos);
+  mjtNum r = mju_norm3(arm);
+  if (!r) {
+    mjERROR("magnetic receiver site %d coincides with point dipole on site %d", target, source);
+  }
+  mju_scl3(n, arm, 1/r);
+  dipoleField(n, r, moment, field, grad);
+}
+
 // Contribution of one finite source to one receiver sample. Torques are taken
 // about the receiver sample and the source centre, respectively.
 static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
@@ -111,10 +125,10 @@ static mjtNum coilCurrent(const mjModel* m, const mjData* d, int drive, int forc
   return current;
 }
 
-// Field or reciprocal wrench of one source sample acting on a soft-iron centre.
-static void ironSample(const mjModel* m, mjData* d, int i, int target,
-                       const mjtNum* pos, const mjtNum* moment, mjtNum scale,
-                       const mjtNum* induced, mjtNum* qfrc, mjtNum* sumB) {
+// Accumulate the source field at a site, or the wrench on an induced moment there.
+static void sourceSample(const mjModel* m, mjData* d, int i, int target,
+                         const mjtNum* pos, const mjtNum* moment, mjtNum scale,
+                         const mjtNum* induced, mjtNum* qfrc, mjtNum* sumB) {
   int source = m->magpoint_site[i], body = m->site_bodyid[target];
   const mjtNum* point = d->site_xpos+3*target;
   if (scale == 0 || mju_isZero(moment+3*i, 3)) return;
@@ -124,12 +138,8 @@ static void ironSample(const mjModel* m, mjData* d, int i, int target,
     }
     return;
   }
-  mjtNum arm[3], n[3], field[3], grad[9];
-  mju_sub3(arm, point, pos+3*i);
-  mjtNum r = mju_norm3(arm);
-  if (!r) mjERROR("iron and point dipole centres coincide on sites %d and %d", target, source);
-  mju_scl3(n, arm, 1/r);
-  dipoleField(n, r, moment+3*i, field, qfrc ? grad : NULL);
+  mjtNum arm[3], field[3], grad[9];
+  pointFieldAtSite(d, source, target, pos+3*i, moment+3*i, arm, field, qfrc ? grad : NULL);
   if (sumB) {
     mju_addToScl3(sumB, field, scale);
   } else {
@@ -147,6 +157,20 @@ static void ironSample(const mjModel* m, mjData* d, int i, int target,
   }
 }
 
+// Add prescribed fields. Pass the same accumulator for their sum, or NULL to omit driven coils.
+static void addSourceFields(const mjModel* m, mjData* d, int target,
+                            const mjtNum* pos, const mjtNum* moment, int processed,
+                            mjtNum fixed[3], mjtNum* driven) {
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int id = m->site_currentactuator[m->magpoint_site[i]];
+    mjtNum* field = id < 0 ? fixed : driven;
+    if (field) {
+      sourceSample(m, d, i, target, pos, moment, coilCurrent(m, d, id, processed),
+                   NULL, NULL, field);
+    }
+  }
+}
+
 static void inducedMoment(const mjModel* m, const mjData* d, int site,
                           const mjtNum field[3], mjtNum moment[3]) {
   const mjtNum* rot = d->site_xmat+9*site;
@@ -161,12 +185,7 @@ static void inducedMoment(const mjModel* m, const mjData* d, int site,
 static mjtNum ironInteraction(const mjModel* m, mjData* d, int site, int driven,
                               const mjtNum* pos, const mjtNum* moment, mjtNum* qfrc) {
   mjtNum fixed[3] = {0}, variable[3] = {0}, total[3], m0[3], mt[3], delta[3];
-  for (int i = 0; i < m->nmagpoint; i++) {
-    int id = m->site_currentactuator[m->magpoint_site[i]];
-    if (id >= 0 && !driven) continue;
-    ironSample(m, d, i, site, pos, moment, coilCurrent(m, d, id, qfrc != NULL), NULL, NULL,
-               id >= 0 ? variable : fixed);
-  }
+  addSourceFields(m, d, site, pos, moment, qfrc != NULL, fixed, driven ? variable : NULL);
   if (driven && mju_isZero(variable, 3) && !qfrc) return 0;
   mju_add3(total, fixed, variable);
   inducedMoment(m, d, site, fixed, m0);
@@ -179,11 +198,46 @@ static mjtNum ironInteraction(const mjModel* m, mjData* d, int site, int driven,
           m->body_weldid[m->site_bodyid[source]] == m->body_weldid[m->site_bodyid[site]]) continue;
       const mjtNum* mu = id >= 0 ? mt : (driven ? delta : m0);
       if (!mju_isZero(mu, 3)) {
-        ironSample(m, d, i, site, pos, moment, coilCurrent(m, d, id, 1), mu, qfrc, NULL);
+        sourceSample(m, d, i, site, pos, moment, coilCurrent(m, d, id, 1), mu, qfrc, NULL);
       }
     }
   }
   return driven ? -mju_dot3(m0, variable)-0.5*mju_dot3(delta, variable) : -0.5*mju_dot3(m0, fixed);
+}
+
+static void magneticWorldPoints(const mjModel* m, const mjData* d, mjtNum* pos, mjtNum* moment) {
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int s = m->magpoint_site[i];
+    mju_mulMatVec3(pos+3*i, d->site_xmat+9*s, m->magpoint_pos+3*i);
+    mju_addTo3(pos+3*i, d->site_xpos+3*s);
+    mju_mulMatVec3(moment+3*i, d->site_xmat+9*s, m->magpoint_moment+3*i);
+  }
+}
+
+// Total flux density at a site in world coordinates, before sensor-frame rotation.
+void mj_magneticFieldAtSite(const mjModel* m, mjData* d, int site, mjtNum field[3]) {
+  mju_copy3(field, m->opt.magnetic);
+  if (!m->nmagpoint) return;
+
+  mj_markStack(d);
+  mjtNum* pos = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
+  mjtNum* moment = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
+  magneticWorldPoints(m, d, pos, moment);
+  addSourceFields(m, d, site, pos, moment, 0, field, field);
+
+  // Each passive iron site has one induced dipole, driven by the prescribed sources.
+  for (int i = 0; i < m->nmagpoint; i++) {
+    int source = m->magpoint_site[i];
+    if (mju_isZero(m->site_ironalpha+3*source, 3)) continue;
+    mjtNum applied[3] = {0}, induced[3], arm[3], contribution[3];
+    addSourceFields(m, d, source, pos, moment, 0, applied, applied);
+    inducedMoment(m, d, source, applied, induced);
+    if (!mju_isZero(induced, 3)) {
+      pointFieldAtSite(d, source, site, d->site_xpos+3*source, induced, arm, contribution, NULL);
+      mju_addTo3(field, contribution);
+    }
+  }
+  mj_freeStack(d);
 }
 
 // Evaluate each unordered pair once. Passing NULL requests potential energy only.
@@ -198,12 +252,7 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int dri
   mj_markStack(d);
   mjtNum* pos = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
   mjtNum* moment = mjSTACKALLOC(d, 3*m->nmagpoint, mjtNum);
-  for (int i = 0; i < m->nmagpoint; i++) {
-    int s = m->magpoint_site[i];
-    mju_mulMatVec3(pos+3*i, d->site_xmat+9*s, m->magpoint_pos+3*i);
-    mju_addTo3(pos+3*i, d->site_xpos+3*s);
-    mju_mulMatVec3(moment+3*i, d->site_xmat+9*s, m->magpoint_moment+3*i);
-  }
+  magneticWorldPoints(m, d, pos, moment);
 
   mjtNum energy = 0;
   for (int i = 0; i < m->nmagpoint; i++) {

@@ -28,6 +28,9 @@ extern "C" {
 // Magnetic potential and optional generalized force accumulation.
 mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int driven);
 
+// Total magnetic flux density at a site in world coordinates.
+void mj_magneticFieldAtSite(const mjModel* m, mjData* d, int site, mjtNum field[3]);
+
 // all passive forces
 MJAPI void mj_passive(const mjModel* m, mjData* d);
 

@@ -15,6 +15,7 @@
 // Tests for engine/engine_sensor.c.
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -66,6 +67,112 @@ static vector<mjtNum> GetSensor(const mjModel* model, const mjData* data,
 }
 
 using SensorTest = MujocoTest;
+
+// A remote dipole moves relative to two probes on the same rigid body.
+TEST_F(SensorTest, MagnetometerSamplesSiteOriginAndAxes) {
+  constexpr char xml[] = R"(
+  <mujoco><option magnetic="1e-5 2e-5 3e-5" gravity="0 0 0"><flag sleep="enable"/></option>
+    <worldbody>
+      <body mocap="true"><site name="mag" type="sphere" size=".01"/></body>
+      <body name="probes" sleep="init"><freejoint/><geom size=".005"/>
+        <site name="axial" pos="0 0 .1" euler="0 90 0"/>
+        <site name="equator" pos=".1 0 0"/>
+      </body>
+    </worldbody>
+    <magnetism><permanent name="source" site="mag" magnetization="0 0 300000"/></magnetism>
+    <sensor><magnetometer site="axial"/><magnetometer site="equator"/></sensor>
+  </mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  MjDataPtr d = MakeData(m);
+  mj_forward(m.get(), d.get());
+  const mjtNum tol = MjTol(1e-15, 1e-9);
+  const mjtNum equatorial = 1e-7 * (4*mjPI/3 * 1e-6 * 300000) / .001;
+  EXPECT_NEAR(d->sensordata[0], -(3e-5 + 2*equatorial), tol);
+  EXPECT_NEAR(d->sensordata[1], 2e-5, tol);
+  EXPECT_NEAR(d->sensordata[2], 1e-5, tol);
+  EXPECT_NEAR(d->sensordata[5], 3e-5 - equatorial, tol);
+
+  ASSERT_EQ(d->body_awake[mj_name2id(m.get(), mjOBJ_BODY, "probes")], mjS_ASLEEP);
+  d->mocap_pos[2] = -.1;
+  mj_forward(m.get(), d.get());
+  EXPECT_NEAR(d->sensordata[0], -(3e-5 + 2*equatorial/8), tol);
+}
+
+TEST_F(SensorTest, MagnetometerSumsArraySamples) {
+  constexpr char xml[] = R"(
+  <mujoco><option magnetic="0 0 0"/>
+    <worldbody><site name="array" type="cylinder" size=".01 .02"/><site name="probe"/></worldbody>
+    <magnetism><permanent name="source" site="array" magnetization="0 0 300000"
+                          fieldmodel="dipolearray" axialpoints="2" ringpoints="4"/></magnetism>
+    <sensor><magnetometer site="probe"/></sensor>
+  </mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  MjDataPtr d = MakeData(m);
+  mj_forward(m.get(), d.get());
+  // At the centre the eight samples have equal distances and equal axial contributions.
+  const double z2 = .02*.02/3, r2 = z2 + .01*.01/2;
+  const double moment = mjPI*.01*.01*.04*300000;
+  const double bz = 1e-7*moment*(3*z2/r2-1)/(r2*std::sqrt(r2));
+  EXPECT_NEAR(d->sensordata[0], 0, MjTol(1e-14, 1e-7));
+  EXPECT_NEAR(d->sensordata[1], 0, MjTol(1e-14, 1e-7));
+  EXPECT_NEAR(d->sensordata[2], bz, MjTol(1e-14, 1e-7));
+}
+
+TEST_F(SensorTest, MagnetometerInsideFiniteCylinder) {
+  constexpr char xml[] = R"(
+  <mujoco><option magnetic="0 0 0"/>
+    <worldbody><site name="mag" type="cylinder" size=".02 .01"/></worldbody>
+    <magnetism><permanent name="source" site="mag" fieldmodel="finite"
+                          magnetization="100000 0 200000"/></magnetism>
+    <sensor><magnetometer site="mag"/></sensor>
+  </mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  MjDataPtr d = MakeData(m);
+  mj_forward(m.get(), d.get());
+  const double mu0 = 4e-7*mjPI;
+  const double axial = .01/std::hypot(.02, .01);
+  EXPECT_NEAR(d->sensordata[0], mu0*100000*(1-axial/2), MjTol(1e-14, 1e-7));
+  EXPECT_NEAR(d->sensordata[1], 0, MjTol(1e-14, 1e-7));
+  EXPECT_NEAR(d->sensordata[2], mu0*200000*axial, MjTol(1e-14, 1e-7));
+}
+
+TEST_F(SensorTest, MagnetometerSamplesCoilAndInducedIron) {
+  constexpr char xml[] = R"(
+  <mujoco><option magnetic="0 0 0"/>
+    <worldbody>
+      <site name="coil" type="cylinder" size=".02 .01"/>
+      <site name="iron" type="sphere" size=".005" pos="0 0 .03"/>
+      <site name="probe" pos="0 0 .05"/>
+    </worldbody>
+    <magnetism><solenoid name="coil" site="coil" turns="400"/>
+      <ferromagnet name="iron" site="iron" susceptibility="3"/></magnetism>
+    <actuator><current name="amps" solenoid="coil" ctrlrange="-2 2"/></actuator>
+    <sensor><magnetometer site="probe"/></sensor>
+  </mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  MjDataPtr d = MakeData(m);
+  mj_forward(m.get(), d.get());
+  // On-axis thin solenoid field per ampere and sphere polarizability (N = 1/3).
+  auto coil = [](double z) {
+    return 4e-7*mjPI * 400/.04 * ((z+.01)/std::hypot(.02, z+.01)
+                                 - (z-.01)/std::hypot(.02, z-.01));
+  };
+  const double alpha = (4*mjPI/3)*std::pow(.005, 3)*3/(2*4e-7*mjPI);
+  const double per_amp = coil(.05) + 2e-7*alpha*coil(.03)/std::pow(.02, 3);
+  for (int current : {1, -2, 3, 0}) {
+    d->ctrl[0] = current;
+    mj_sensorPos(m.get(), d.get());
+    EXPECT_NEAR(d->sensordata[2], std::min(2, current)*per_amp, MjTol(1e-16, 1e-8));
+  }
+  m->opt.disableflags |= mjDSBL_ACTUATION;
+  d->ctrl[0] = 1;
+  mj_sensorPos(m.get(), d.get());
+  EXPECT_EQ(d->sensordata[2], 0);
+}
 
 // --------------------- test sensor disable flag ------------------------------
 
