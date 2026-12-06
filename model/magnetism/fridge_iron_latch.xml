@@ -1,6 +1,5 @@
 <mujoco model="Fridge door with iron cabinet inserts">
-  <!-- Passive iron inserts in the cabinet face two finite permanent magnets in the door.
-       Load the "ajar" keyframe to watch the latch pull the door closed. -->
+  <!-- Passive iron inserts in the cabinet face, finite permanent magnets in the door. -->
   <option integrator="implicitfast" timestep=".002"/>
 
   <default>
@@ -42,7 +41,7 @@
     <geom name="back"   type="box" size=".015 .25 .4"   pos="-.335 0 .4"     material="body"/>
     <geom name="shelf"  type="box" size=".155 .21 .008" pos="-.18 0 .4"      material="inside"/>
 
-    <replicate count="2" offset="0 0 .6">
+    <replicate count="8" offset="0 0 .075">
       <site name="frame_core" class="latch_disc" pos="-.0025 .235 .13"/>
     </replicate>
 
@@ -53,7 +52,7 @@
       <body name="handle">
         <geom name="handle" type="capsule" size=".012" fromto=".06 .46 -.12 .06 .46 .12" rgba=".4 .4 .42 1" mass=".1"/>
       </body>
-      <replicate count="2" offset="0 0 .6">
+      <replicate count="8" offset="0 0 .075">
         <site name="door_core" class="latch_disc" pos=".0015 .485 -.29"/>
       </replicate>
     </body>
@@ -61,7 +60,7 @@
 
   <magnetism>
     <ferromagnet name="frame_insert" site="frame_core" relativepermeability="500"/>
-    <permanent name="door_magnet" site="door_core" magnetization="0 0 240000" fieldmodel="finite"/>
+    <permanent name="door_magnet" site="door_core" magnetization="0 0 550000" fieldmodel="finite"/>
   </magnetism>
 
   <keyframe>

@@ -1,5 +1,5 @@
 <mujoco model="two_hanging_magnets">
-  <option integrator="RK4" timestep="0.002" jacobian="dense" cone="elliptic" solver="Newton" noslip_iterations="0">
+  <option integrator="implicit" timestep="0.001">
     <flag energy="enable" fwdinv="enable" />
   </option>
   <visual>
@@ -31,18 +31,31 @@
       <site name="mag3" type="cylinder" size="0.01 0.01" euler="0 90 0" rgba="1 1 1 0.5" />
     </body>
   </worldbody>
+  
   <tendon>
-    <spatial name="tendon1" limited="true" frictionloss="0" range="0 0.24">
+    <spatial name="tendon1" limited="true" frictionloss="0.02" range="0 0.24">
       <site site="anchor1" />
       <site site="m1_tendon_site" />
     </spatial>
-    <spatial name="tendon2" limited="true" frictionloss="0" range="0 0.24">
+    <spatial name="tendon2" limited="true" frictionloss="0.02" range="0 0.24">
       <site site="anchor2" />
       <site site="m2_tendon_site" />
     </spatial>
   </tendon>
+  
+  <!-- <magnetism>
+    <permanent name="mag1" site="mag1" magnetization="0 0 15915" fieldmodel="dipole" />
+    <permanent name="mag3" site="mag3" magnetization="0 0 15915" fieldmodel="dipole" />
+  </magnetism> -->
+
+  <!-- <magnetism>
+    <permanent name="mag1" site="mag1" magnetization="0 0 15915" fieldmodel="dipolearray" />
+    <permanent name="mag3" site="mag3" magnetization="0 0 15915" fieldmodel="dipolearray" />
+  </magnetism> -->
+
   <magnetism>
-    <permanent name="mag1" site="mag1" magnetization="0 0 15915.4943091895" fieldmodel="dipole" />
-    <permanent name="mag3" site="mag3" magnetization="0 0 15915.4943091895" fieldmodel="dipole" />
+    <permanent name="mag1" site="mag1" magnetization="0 0 15915" fieldmodel="finite" />
+    <permanent name="mag3" site="mag3" magnetization="0 0 15915" fieldmodel="finite" />
   </magnetism>
+
 </mujoco>
