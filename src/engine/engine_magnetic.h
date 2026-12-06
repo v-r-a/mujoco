@@ -17,6 +17,14 @@
 
 #include <mujoco/mjtype.h>
 
+// Dipole field and optional Cartesian Jacobian, at distance r along unit direction n.
+void mj_fieldDipole(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
+                    mjtNum field[3], mjtNum gradient[9]);
+
+// Local B and optional Cartesian Jacobian of a uniform sphere. Returns zero on the surface.
+int mj_fieldSphere(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
+                   mjtNum radius, const mjtNum magnetization[3]);
+
 // Local B and optional Cartesian Jacobian for a uniformly magnetised cylinder.
 // Returns zero on the ideal sidewall or on an end face with transverse magnetisation.
 int mj_fieldCylinder(mjtNum B[3], mjtNum G[9], const mjtNum x[3],

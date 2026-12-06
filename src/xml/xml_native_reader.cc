@@ -382,7 +382,7 @@ void mjXReader::ReadMagneticSite(XMLElement* elem, mjsSite* site) {
     MapValue(elem, "fieldmodel", &model, magneticfieldmodel_map, magneticfieldmodel_sz);
   }
   site->finitefield = model == 2;
-  if (model != 0) {
+  if (model == 1 || (site->finitefield && site->type != mjGEOM_SPHERE)) {
     site->axialpoints = 2;
     site->ringpoints = 3;
     ReadAttrInt(elem, "axialpoints", &site->axialpoints);

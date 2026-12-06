@@ -7725,7 +7725,7 @@ This sensor measures magnetic flux density at the site origin. The three compone
 axes. The reading sums the :ref:`background field<option-magnetic>` and contributions from permanent magnets, solenoids
 and induced iron dipoles, including sources attached to the same body. The position-stage sample uses the ideal coil
 current at sampling time, before the control callback. A nonzero point dipole has an undefined field at its own
-position. For a finite cylinder, place the sensor away from surfaces where the field is discontinuous.
+position. For a finite sphere or cylinder, place the sensor away from the ideal material interface.
 
 .. _sensor-magnetometer-name:
 

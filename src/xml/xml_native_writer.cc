@@ -1966,9 +1966,10 @@ string mjXWriter::Write(char* error, size_t error_sz) {
       if (std::isfinite(site->spec.coilcurrent)) WriteAttr(elem, "current", 1, &site->spec.coilcurrent);
     } else {
       WriteAttr(elem, "magnetization", 3, site->spec.magnetization);
+      if (site->spec.finitefield) elem->SetAttribute("fieldmodel", "finite");
+      else if (site->spec.axialpoints) elem->SetAttribute("fieldmodel", "dipolearray");
     }
     if (site->spec.axialpoints) {
-      if (!site->spec.coilturns) elem->SetAttribute("fieldmodel", site->spec.finitefield ? "finite" : "dipolearray");
       elem->SetAttribute("axialpoints", site->spec.axialpoints);
       elem->SetAttribute("ringpoints", site->spec.ringpoints);
     }

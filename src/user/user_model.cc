@@ -2288,8 +2288,11 @@ void mjCModel::SetSizes() {
       if (!std::isfinite(component)) throw mjCError(site, "magnetization must be finite");
     }
     int axial = site->axialpoints, ring = site->ringpoints;
-    if (site->finitefield && (!axial || site->type != mjGEOM_CYLINDER)) {
-      throw mjCError(site, "finite requires a cylinder site with axial quadrature");
+    if (site->coilturns && site->type != mjGEOM_CYLINDER) {
+      throw mjCError(site, "solenoid requires a cylinder site");
+    }
+    if (site->finitefield && site->type == mjGEOM_CYLINDER && !axial) {
+      throw mjCError(site, "finite cylinder requires axial quadrature");
     }
     if (axial < 0 || axial == 1 || (axial && site->type != mjGEOM_CYLINDER)) {
       throw mjCError(site, "dipolearray requires a cylinder and at least two axialpoints");

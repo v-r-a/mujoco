@@ -18,6 +18,45 @@
 #include <math.h>
 #include <stddef.h>
 
+#include "engine/engine_util_blas.h"
+
+// Dipole field and spatial Jacobian. n points from the source to the receiver.
+// G[i,j] = dB_i/dx_j, with B in tesla and distance in metres.
+void mj_fieldDipole(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
+                    mjtNum field[3], mjtNum gradient[9]) {
+  mjtNum scale = 1e-7 / (r*r*r);
+  mjtNum proj = mju_dot3(moment, n);
+  for (int i = 0; i < 3; i++) {
+    field[i] = scale * (3*proj*n[i] - moment[i]);
+    if (gradient) {
+      for (int j = 0; j < 3; j++) {
+        gradient[3*i+j] = 3*scale/r * (moment[i]*n[j] + n[i]*moment[j]
+                           + proj*((i == j) - 5*n[i]*n[j]));
+      }
+    }
+  }
+}
+
+// Uniformly magnetised sphere in vacuum. At the ideal surface B has one-sided
+// limits and its ordinary spatial Jacobian is undefined.
+int mj_fieldSphere(mjtNum B[3], mjtNum G[9], const mjtNum x[3],
+                   mjtNum radius, const mjtNum M[3]) {
+  mjtNum r = mju_norm3(x);
+  mjtNum eps = sizeof(mjtNum) == sizeof(float) ? FLT_EPSILON : DBL_EPSILON;
+  if (fabs(r-radius) <= 8*eps*radius) return 0;
+
+  if (r < radius) {
+    mju_scl3(B, M, (2.0/3)*4e-7*mjPI);
+    if (G) mju_zero(G, 9);
+  } else {
+    mjtNum n[3], moment[3];
+    mju_scl3(n, x, 1/r);
+    mju_scl3(moment, M, (4.0/3)*mjPI*radius*radius*radius);
+    mj_fieldDipole(n, r, moment, B, G);
+  }
+  return 1;
+}
+
 // Bulirsch's complete elliptic integral CEL(kc,p,c,s), positive-p branch.
 // Pass sqrt(p) and s/sqrt(p) directly: this retains the one-sided limit
 // near rho=R without squaring a small radial offset.

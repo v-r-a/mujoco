@@ -40,23 +40,6 @@
 //----------------------------- passive forces -----------------------------------------------------
 
 
-// Dipole field and spatial Jacobian. n points from the source to the receiver.
-// G[i,j] = dB_i/dx_j, with B in tesla and distance in metres.
-static void dipoleField(const mjtNum n[3], mjtNum r, const mjtNum moment[3],
-                        mjtNum field[3], mjtNum gradient[9]) {
-  mjtNum scale = 1e-7 / (r*r*r);
-  mjtNum proj = mju_dot3(moment, n);
-  for (int i = 0; i < 3; i++) {
-    field[i] = scale * (3*proj*n[i] - moment[i]);
-    if (gradient) {
-      for (int j = 0; j < 3; j++) {
-        gradient[3*i+j] = 3*scale/r * (moment[i]*n[j] + n[i]*moment[j]
-                           + proj*((i == j) - 5*n[i]*n[j]));
-      }
-    }
-  }
-}
-
 // Evaluate a point source at a receiver site in world coordinates.
 static void pointFieldAtSite(const mjData* d, int source, int target,
                              const mjtNum pos[3], const mjtNum moment[3],
@@ -68,12 +51,12 @@ static void pointFieldAtSite(const mjData* d, int source, int target,
     mjERROR("magnetic receiver site %d coincides with point dipole on site %d", target, source);
   }
   mju_scl3(n, arm, 1/r);
-  dipoleField(n, r, moment, field, grad);
+  mj_fieldDipole(n, r, moment, field, grad);
 }
 
 // Contribution of one finite source to one receiver sample. Torques are taken
 // about the receiver sample and the source centre, respectively.
-static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
+static mjtNum finiteSample(const mjModel* m, mjData* d, int site, int body,
                              const mjtNum pos[3], const mjtNum moment[3],
                              mjtNum weight, mjtNum* qfrc, mjtNum* sumB) {
   const mjtNum* center = d->site_xpos+3*site;
@@ -83,8 +66,12 @@ static mjtNum cylinderSample(const mjModel* m, mjData* d, int site, int body,
   mju_sub3(offset, pos, center);
   mju_mulMatTVec3(local, rot, offset);
 
-  if (!mj_fieldCylinder(field, qfrc ? grad : NULL, local, size[0], size[1],
-                        m->site_finiteM+3*site)) {
+  const mjtNum* M = m->site_finiteM+3*site;
+  mjtNum* G = qfrc ? grad : NULL;
+  int valid = m->site_type[site] == mjGEOM_SPHERE
+              ? mj_fieldSphere(field, G, local, size[0], M)
+              : mj_fieldCylinder(field, G, local, size[0], size[1], M);
+  if (!valid) {
     mjERROR("magnetic receiver lies on a magnetic material interface of site %d", site);
   }
   if (sumB) {
@@ -134,7 +121,7 @@ static void sourceSample(const mjModel* m, mjData* d, int i, int target,
   if (scale == 0 || mju_isZero(moment+3*i, 3)) return;
   if (!mju_isZero(m->site_finiteM+3*source, 3)) {
     if (!i || m->magpoint_site[i-1] != source) {
-      cylinderSample(m, d, source, body, point, induced, scale, qfrc, sumB);
+      finiteSample(m, d, source, body, point, induced, scale, qfrc, sumB);
     }
     return;
   }
@@ -280,12 +267,18 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int dri
         mjtNum current = coilCurrent(m, d, drive_i, qfrc != NULL)
                          * coilCurrent(m, d, drive_j, qfrc != NULL);
         if (!current) continue;
+        // For a finite cylinder and sphere, use the exact cylinder field at the sphere
+        // centre. Its total dipole moment is the point receiver for this pair energy.
+        if (fi && fj && m->site_type[si] != m->site_type[sj]) {
+          fi = m->site_type[si] == mjGEOM_CYLINDER;
+          fj = !fi;
+        }
         mjtNum weight = current * (fi && fj ? 0.5 : 1);
         if (fi && (i == 0 || m->magpoint_site[i-1] != si)) {
-          energy += cylinderSample(m, d, si, b, pos+3*j, moment+3*j, weight, qfrc, NULL);
+          energy += finiteSample(m, d, si, b, pos+3*j, moment+3*j, weight, qfrc, NULL);
         }
         if (fj && m->magpoint_site[j-1] != sj) {
-          energy += cylinderSample(m, d, sj, a, pos+3*i, moment+3*i, weight, qfrc, NULL);
+          energy += finiteSample(m, d, sj, a, pos+3*i, moment+3*i, weight, qfrc, NULL);
         }
         continue;
       }
@@ -299,7 +292,7 @@ mjtNum mj_magneticInteraction(const mjModel* m, mjData* d, mjtNum* qfrc, int dri
                 m->magpoint_site[i], m->magpoint_site[j]);
       }
       mju_scl3(n, n, 1/r);
-      dipoleField(n, r, moment+3*i, field, qfrc ? grad : NULL);
+      mj_fieldDipole(n, r, moment+3*i, field, qfrc ? grad : NULL);
       energy -= mju_dot3(moment+3*j, field);
       if (qfrc) {
         mjtNum force[3], torque[3], arm[3];

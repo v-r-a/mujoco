@@ -446,7 +446,7 @@ typedef struct mjsSite_ {          // site specification
   double demagfactors[3];          // site-local demagnetising factors, or -1 for automatic
   int coilturns;                   // thin solenoid, turns distributed along local z
   double coilcurrent;              // prescribed amperes, or NaN for a current actuator
-  int finitefield;                 // uniformly magnetised finite-cylinder field
+  int finitefield;                 // uniformly magnetised finite cylinder or sphere
   mjString* magnetname;            // permanent magnet attached to this site (empty: none)
   double magnetization[3];         // site-local magnetisation in A/m
   int axialpoints;                 // 0 for a single dipole

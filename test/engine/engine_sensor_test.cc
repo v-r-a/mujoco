@@ -139,6 +139,34 @@ TEST_F(SensorTest, MagnetometerInsideFiniteCylinder) {
   EXPECT_NEAR(d->sensordata[2], mu0*200000*axial, MjTol(1e-14, 1e-7));
 }
 
+TEST_F(SensorTest, MagnetometerSamplesFiniteSphereAfterXmlRoundTrip) {
+  constexpr char xml[] = R"(
+    <mujoco><option magnetic="0 0 0"/><worldbody>
+      <site name="sphere" type="sphere" size=".01" euler="0 90 0"/>
+      <body mocap="true"><site name="probe"/></body>
+    </worldbody><magnetism>
+      <permanent name="ball" site="sphere" magnetization="0 0 300000" fieldmodel="finite"/>
+    </magnetism><sensor><magnetometer site="probe"/></sensor></mujoco>)";
+  MjModelPtr original = LoadModelFromString(xml);
+  ASSERT_THAT(original.get(), NotNull());
+  MjModelPtr m = LoadModelFromString(SaveAndReadXml(original.get()));
+  ASSERT_THAT(m.get(), NotNull());
+  ASSERT_EQ(m->nmagpoint, 1);
+  MjDataPtr d = MakeData(m);
+  const double inside = (2.0/3)*4e-7*mjPI*300000;
+  for (double y : {0., .009999, .010001, .02}) {
+    d->mocap_pos[1] = y;
+    mj_forward(m.get(), d.get());
+    // Equatorial exterior field points opposite to M; the axes of the probe are world aligned.
+    const double expected = y < .01 ? inside : -.5*inside*std::pow(.01/y, 3);
+    EXPECT_NEAR(d->sensordata[0], expected, MjTol(1e-13, 1e-6));
+    EXPECT_NEAR(d->sensordata[1], 0, MjTol(1e-13, 1e-6));
+    EXPECT_NEAR(d->sensordata[2], 0, MjTol(1e-13, 1e-6));
+  }
+  d->mocap_pos[1] = .01;
+  EXPECT_THAT(MjuErrorMessageFrom(mj_forward)(m.get(), d.get()), HasSubstr("material interface"));
+}
+
 TEST_F(SensorTest, MagnetometerSamplesCoilAndInducedIron) {
   constexpr char xml[] = R"(
   <mujoco><option magnetic="0 0 0"/>

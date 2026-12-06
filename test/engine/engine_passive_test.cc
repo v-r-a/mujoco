@@ -139,6 +139,82 @@ TEST_F(PassiveTest, FiniteCylinderFieldAndAzimuthalDerivative) {
   }
 }
 
+TEST_F(PassiveTest, FiniteSphereFieldGradientAndCentreWrench) {
+  constexpr char xml[] = R"(
+    <mujoco><option gravity="0 0 0" magnetic="0 0 0"/>
+      <worldbody><site name="sphere" type="sphere" size=".01"/>
+        <body pos=".02 -.01 .02"><freejoint/><geom size=".001"/>
+          <site name="probe" size=".001"/></body>
+      </worldbody><magnetism>
+        <permanent name="sphere" site="sphere" magnetization="300000 -200000 100000"
+                   fieldmodel="finite"/>
+        <permanent name="probe" site="probe" magnetization="0 0 1"/>
+      </magnetism></mujoco>)";
+  MjModelPtr m = LoadModelFromString(xml);
+  ASSERT_THAT(m.get(), NotNull());
+  ASSERT_EQ(m->nmagpoint, 2);
+  MjDataPtr d = MakeData(m);
+
+  // Exterior reference from differentiating B = 1e-7 [3 x (m.x)/r^5 - m/r^3].
+  const mjtNum B[] = {.005688480525018556, -.002068538372734020, .008791288084119586};
+  const mjtNum G[][3] = {{-.01149187984852233, .2125997771976632, -.7354803103054294},
+                         {.2125997771976632, .4366914342438487, .3160266958343642},
+                         {-.7354803103054294, .3160266958343642, -.4251995543953264}};
+  const mjtNum M[] = {300000, -200000, 100000};
+  mjtNum inside[3];
+  mju_scl3(inside, M, (2.0/3)*4e-7*mjPI);
+  for (int axis = 0; axis < 3; axis++) {
+    // A unit receiving moment along axis reads row axis of G through its force.
+    mjtNum* probe = m->magpoint_moment+3;
+    mju_zero3(probe);
+    probe[axis] = 1;
+    mj_resetData(m.get(), d.get());
+    mj_forward(m.get(), d.get());
+    mj_energyPos(m.get(), d.get());
+    EXPECT_NEAR(d->energy[0], -B[axis], MjTol(1e-14, 1e-7));
+    for (int j = 0; j < 3; j++) {
+      EXPECT_NEAR(d->qfrc_passive[j], G[axis][j], MjTol(1e-13, 2e-6));
+    }
+
+    for (mjtNum x : {0., .0099}) {
+      mju_zero3(d->qpos);
+      d->qpos[0] = x;
+      mj_forward(m.get(), d.get());
+      mj_energyPos(m.get(), d.get());
+      mjtNum torque[3];
+      mju_cross(torque, probe, inside);
+      EXPECT_NEAR(d->energy[0], -inside[axis], MjTol(1e-14, 1e-7));
+      for (int j = 0; j < 3; j++) {
+        EXPECT_EQ(d->qfrc_passive[j], 0);
+        EXPECT_NEAR(d->qfrc_passive[3+j], torque[j], MjTol(1e-14, 1e-7));
+      }
+    }
+  }
+}
+
+TEST_F(PassiveTest, FiniteSphereUsesCylinderFieldAtCentre) {
+  // A deliberately coarse cylinder quadrature would bias a bidirectional average.
+  const std::string xml = R"(
+    <mujoco><option gravity="0 0 0"/><worldbody>
+      <site name="coil" type="cylinder" size=".01 .015"/>
+      <body pos=".003 0 .023"><freejoint/><geom size=".002"/>
+        <site name="sphere" size=".002"/></body>
+    </worldbody><magnetism><solenoid name="coil" site="coil" turns="100" current="1"/>
+      <permanent name="ball" site="sphere" magnetization="10000 0 20000" fieldmodel="finite"/>
+    </magnetism></mujoco>)";
+  MjModelPtr ball = LoadModelFromString(xml);
+  ASSERT_THAT(ball.get(), NotNull());
+  std::string point_xml = xml;
+  point_xml.replace(point_xml.find("finite"), 6, "dipole");
+  MjModelPtr point = LoadModelFromString(point_xml);
+  ASSERT_THAT(point.get(), NotNull());
+  MjDataPtr db = MakeData(ball), dp = MakeData(point);
+  mj_forward(ball.get(), db.get());
+  mj_forward(point.get(), dp.get());
+  for (int i = 0; i < 6; i++) EXPECT_EQ(db->qfrc_passive[i], dp->qfrc_passive[i]);
+  EXPECT_GT(mju_norm3(db->qfrc_passive), 0);
+}
+
 TEST_F(PassiveTest, SoftIronCurrentAndEnergy) {
   const char* xml = R"(
     <mujoco><option gravity="0 0 0" integrator="implicit"/>
